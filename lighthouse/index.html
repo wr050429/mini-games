@@ -54,7 +54,7 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
   <section id="screen-start">
     <h1>雾灯守夜人</h1>
     <p class="sub">雾夜 · 灯塔 · 归船</p>
@@ -113,7 +113,7 @@
       <button class="btn ghost-dark" id="btn-end-levels" type="button">关卡选择</button>
     </div>
   </div>
-</div>
+</main>
 
 <script>
 'use strict';
@@ -254,6 +254,8 @@ function startLevel(i){
   updateBeam(true);
   show('screen-game');
   window.scrollTo(0,0);
+  var firstMirror = document.querySelector('#board button[aria-label*="镜片"]');
+  if(firstMirror){ firstMirror.focus(); }
 }
 
 function buildBoard(){
