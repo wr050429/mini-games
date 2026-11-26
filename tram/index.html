@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最后一班电车</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #141d26;
+    color: #eef0f2;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    font-size: 17px;
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 30px; line-height: 1.3; margin: 8px 0 4px; color: #f7f1e3; }
+  h2 { font-size: 22px; line-height: 1.4; margin: 0 0 10px; color: #232a33; }
+  p { margin: 0 0 12px; }
+  .eyebrow { color: #d9a441; font-size: 14px; letter-spacing: 2px; margin: 0; }
+  .sub { color: #9fb0c0; font-size: 15px; margin: 0 0 16px; }
+
+  /* 车窗：静态夜空，只有星星和月亮，不动 */
+  .window {
+    height: 84px;
+    border-radius: 12px;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(#0b1420, #16283a);
+    border: 1px solid #33475a;
+    margin: 0 0 16px;
+  }
+  .window::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 28%, #ffffff, transparent),
+      radial-gradient(1px 1px at 28% 62%, #ffffff, transparent),
+      radial-gradient(1.5px 1.5px at 42% 20%, #ffffff, transparent),
+      radial-gradient(1px 1px at 55% 55%, #ffffff, transparent),
+      radial-gradient(1.5px 1.5px at 68% 30%, #ffffff, transparent),
+      radial-gradient(1px 1px at 82% 65%, #ffffff, transparent),
+      radial-gradient(1px 1px at 92% 25%, #ffffff, transparent),
+      radial-gradient(1px 1px at 35% 80%, #ffffff, transparent),
+      radial-gradient(1.5px 1.5px at 76% 82%, #ffffff, transparent);
+  }
+  .window::after {
+    content: "";
+    position: absolute;
+    right: 22px;
+    top: 16px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #f2d492;
+    opacity: 0.9;
+  }
+  .window .glow {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 22px;
+    background: radial-gradient(120px 18px at 30% 100%, rgba(217, 164, 65, 0.35), transparent),
+                radial-gradient(100px 16px at 75% 100%, rgba(217, 164, 65, 0.25), transparent);
+  }
+
+  .card {
+    background: #f4ecda;
+    color: #232a33;
+    border-radius: 14px;
+    padding: 20px 18px;
+    border: 1px solid #d9c9a8;
+  }
+  .station-line { color: #8a6d2b; font-size: 14px; letter-spacing: 1px; margin: 0 0 4px; }
+  .who { font-size: 15px; color: #5a6470; margin: 0 0 12px; }
+  .line {
+    border-left: 3px solid #d9a441;
+    padding-left: 12px;
+    margin: 0 0 10px;
+    color: #2c3540;
+  }
+  .route { display: flex; gap: 8px; margin: 0 0 16px; }
+  .route .dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    border: 2px solid #7d8b9a; background: transparent;
+  }
+  .route .dot.done { background: #d9a441; border-color: #d9a441; }
+  .route .dot.now { border-color: #d9a441; background: #f2d492; }
+
+  .btn {
+    display: block;
+    width: 100%;
+    min-height: 52px;
+    padding: 12px 16px;
+    margin: 10px 0 0;
+    font-size: 17px;
+    line-height: 1.5;
+    font-family: inherit;
+    border-radius: 10px;
+    border: 1px solid #d9a441;
+    background: #2b3a48;
+    color: #f7f1e3;
+    cursor: pointer;
+    text-align: center;
+  }
+  .btn:hover { background: #35495c; }
+  .btn:focus-visible { outline: 3px solid #f2d492; outline-offset: 2px; }
+  .btn-primary { background: #d9a441; color: #1a2027; border-color: #d9a441; font-weight: 700; }
+  .btn-primary:hover { background: #e5b45c; }
+
+  .note { font-size: 14px; color: #9fb0c0; margin: 16px 0 0; }
+  .howto { margin: 0 0 16px; padding-left: 20px; color: #c9d4de; }
+  .howto li { margin-bottom: 6px; }
+  .review { list-style: none; margin: 0 0 12px; padding: 0; }
+  .review li {
+    padding: 8px 0;
+    border-bottom: 1px solid #ddd2b8;
+    font-size: 15px;
+  }
+  .review li:last-child { border-bottom: none; }
+  .review .st { color: #8a6d2b; }
+
+  .screen { opacity: 1; transition: opacity 300ms ease; }
+  .screen.fading { opacity: 0; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .screen { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="window" role="img" aria-label="车窗外的夜空，有星星和月亮"><span class="glow"></span></div>
+  <div id="screen" class="screen" aria-live="polite"></div>
+</main>
+
+<script id="game-data">
+// 纯逻辑数据：五站乘客、选项与效果、结局判定（不碰 DOM，可被 node 验证脚本提取执行）
+var STATIONS = [
+  {
+    time: "23:40", stop: "鹿鸣站",
+    passenger: "抱着纸箱的上班族",
+    intro: "一个抱着纸箱的年轻人站在站台边，领带松了，纸箱上写着“个人物品”。",
+    lines: [
+      "“师傅，我刚被裁员，收拾东西晚了，错过了末班车……能让我搭一程吗？就到下一站，我走回去也行。”",
+      "“我知道规矩，车门一关就不能再开了。可我真的……不想今晚再走夜路了。”"
+    ],
+    choices: [
+      { label: "让他上车", result: "你打开车门，他把纸箱放在膝盖上，小声说了句“谢谢”。车厢里多了一个人，也多了一点人气。", rq: 1, gj: 0 },
+      { label: "按规矩请他下车", result: "你摇摇头，他后退一步，站在站台上目送电车开走。后视镜里，他的影子越来越小。", rq: 0, gj: 1 }
+    ]
+  },
+  {
+    time: "23:47", stop: "梧桐站",
+    passenger: "睡着的学生",
+    intro: "后排座位上，一个背着书包的学生歪着头睡着了，耳机还挂在脖子上。",
+    lines: [
+      "“呼……”他睡得很沉。",
+      "他的手机亮了一下，上面是没写完的作业提醒。"
+    ],
+    choices: [
+      { label: "到站叫醒他", result: "你轻轻敲了敲座椅，他惊醒过来，抓起书包冲下车，跑了两步又回头挥了挥手。", rq: 1, gj: 0 },
+      { label: "让他睡到终点站", result: "你没有叫他。电车继续往前开，他睡得很安稳，只是离家越来越远。", rq: 0, gj: 1 }
+    ]
+  },
+  {
+    time: "23:54", stop: "白塔巷",
+    passenger: "提着蛋糕的老奶奶",
+    intro: "一位白发老奶奶提着一个蛋糕盒上了车，盒子上系着褪色的红丝带。",
+    lines: [
+      "“小伙子，这车是去城东的吧？我孙子今天过生日，我赶着去给他送蛋糕。”",
+      "“哎呀，我老糊涂了，方向是不是坐反了？”"
+    ],
+    choices: [
+      { label: "提醒她坐反了", result: "你告诉她这班车是往西开的。她愣了一下，然后笑了：“还好你说了，不然蛋糕就送到别人家去了。”她在下一站下了车。", rq: 1, gj: 1 },
+      { label: "沉默", result: "你没有说话。她坐在窗边看着外面的灯，一路都在小声算着时间。", rq: 0, gj: 0 }
+    ]
+  },
+  {
+    time: "00:01", stop: "雾港",
+    passenger: "弹吉他的流浪歌手",
+    intro: "一个背着旧吉他的男人上了车，琴盒上贴满了各地的车票。",
+    lines: [
+      "“师傅，夜里车厢空着也是空着，让我唱一首吧？就一首，唱给今晚所有没回家的人。”",
+      "“不收钱。唱完我就下车。”"
+    ],
+    choices: [
+      { label: "让他唱一首", result: "吉他声在车厢里响起来，很轻，像怕吵醒谁。你开着车，听完了整首歌。", rq: 1, gj: 0 },
+      { label: "请他保持安静", result: "你指了指“请保持安静”的牌子。他点点头，把吉他抱在怀里，一路上都没再出声。", rq: 0, gj: 1 }
+    ]
+  },
+  {
+    time: "00:08", stop: "灯塔站",
+    passenger: "穿雨衣的神秘人",
+    intro: "最后一位乘客穿着一件深色雨衣，帽檐压得很低，手里捏着一枚发黑的旧硬币。",
+    lines: [
+      "“我没有目的地。开到哪儿算哪儿。”",
+      "他把一枚旧硬币放在投币箱边上，硬币上刻着一座灯塔。"
+    ],
+    choices: [
+      { label: "收下古币", result: "你收下了那枚硬币，很沉，带着雨水的凉意。他点了点头，坐到了最后一排。", rq: 1, gj: 0 },
+      { label: "坚持刷卡", result: "你指了指刷卡机。他沉默了一会儿，把硬币收回口袋，刷了卡，坐到了最后一排。", rq: 0, gj: 1 }
+    ]
+  }
+];
+
+// 结局判定：人情 rq >= 3 为高，规矩 gj >= 3 为高
+var ENDINGS = {
+  model: {
+    title: "模范司机",
+    text: "你把每个人都送到了该去的地方，也没有坏掉任何一条规矩。调度室的值班表上，你的名字后面多了一个小小的勾——不是奖励，只是一个记号，意思是：这班车，开得稳妥。明天这个时候，电车还会从鹿鸣站出发。而你知道，今晚的五个人，都会记得这趟车。"
+  },
+  kind: {
+    title: "深夜好人",
+    text: "规矩本子上，今晚有几处会被轻轻划掉。但车厢里的人都记得：有个司机在深夜里，替他们多停了一会儿，多问了一句。多好的事，有时候就是多一点麻烦换来的。"
+  },
+  strict: {
+    title: "铁面司机",
+    text: "电车准点到了终点站，一分不差。规矩就是规矩，今晚没有例外。车厢里很安静，安静得能听见自己的呼吸声。你关上车门，心里清楚：这班车没出任何差错——也什么都没多给。"
+  },
+  plain: {
+    title: "平平无奇的一夜",
+    text: "没什么特别的事发生。电车准点出发，准点到达，车厢里上来五个人，又下去五个人。只是一班普通的末班车——或者说，今晚的你，选择了普通。普通也没什么不好。明天，电车还会再来。"
+  }
+};
+
+function endingFor(rq, gj) {
+  if (rq >= 3 && gj >= 3) return "model";
+  if (rq >= 3) return "kind";
+  if (gj >= 3) return "strict";
+  return "plain";
+}
+</script>
+
+<script>
+// 界面逻辑
+var state = { step: 0, rq: 0, gj: 0, picks: [] };
+var screenEl = document.getElementById("screen");
+var busy = false;
+var reduceMotion = false;
+try {
+  reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+} catch (e) {
+  reduceMotion = false;
+}
+
+function esc(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function focusHeading() {
+  var h = screenEl.querySelector("h1, h2");
+  if (h) {
+    h.setAttribute("tabindex", "-1");
+    h.focus();
+  }
+}
+
+function setScreen(html, instant, done) {
+  function finish() {
+    focusHeading();
+    if (done) done();
+  }
+  if (reduceMotion || instant) {
+    screenEl.innerHTML = html;
+    finish();
+    return;
+  }
+  busy = true;
+  screenEl.classList.add("fading");
+  setTimeout(function () {
+    screenEl.innerHTML = html;
+    screenEl.classList.remove("fading");
+    busy = false;
+    finish();
+  }, 300);
+}
+
+function routeDots(current) {
+  var out = '<div class="route" aria-hidden="true">';
+  for (var i = 0; i < 5; i++) {
+    var cls = "dot";
+    if (i < current) cls += " done";
+    if (i === current) cls += " now";
+    out += '<span class="' + cls + '"></span>';
+  }
+  return out + "</div>";
+}
+
+function renderStart(instant) {
+  var html = ""
+    + '<p class="eyebrow">深夜 · 末班车 · 五站路</p>'
+    + "<h1>最后一班电车</h1>"
+    + '<p class="sub">你是末班电车的司机。23:40 从鹿鸣站发车，开往雾岛总站。</p>'
+    + '<p>今晚有五位乘客会上车。每个人都有一个小小的请求，你可以答应，也可以按规矩来。你的选择不会立刻有结果——到了终点站，今晚会给你一个答案。</p>'
+    + '<ul class="howto">'
+    + "<li>每站一位乘客，两个选项，不计时，慢慢选。</li>"
+    + "<li>选择没有对错，但每一次都会留下一点痕迹。</li>"
+    + "<li>大约 5 分钟可以开完一班。</li>"
+    + "</ul>"
+    + '<button type="button" class="btn btn-primary" id="startBtn">发车</button>'
+    + '<p class="note">提示：支持键盘操作，Tab 键移动，Enter 键选择。</p>';
+  setScreen(html, instant, function () {
+    document.getElementById("startBtn").addEventListener("click", function () {
+      if (busy) return;
+      renderStation(0);
+    });
+  });
+}
+
+function renderStation(i) {
+  var s = STATIONS[i];
+  var html = ""
+    + '<p class="eyebrow">第 ' + (i + 1) + " 站 / 共 5 站</p>"
+    + routeDots(i)
+    + '<div class="card">'
+    + '<p class="station-line">' + esc(s.stop) + " · " + esc(s.time) + "</p>"
+    + "<h2>" + esc(s.passenger) + "</h2>"
+    + '<p class="who">' + esc(s.intro) + "</p>";
+  for (var k = 0; k < s.lines.length; k++) {
+    html += '<p class="line">' + esc(s.lines[k]) + "</p>";
+  }
+  html += "</div>";
+  for (var c = 0; c < s.choices.length; c++) {
+    html += '<button type="button" class="btn" data-choice="' + c + '">' + esc(s.choices[c].label) + "</button>";
+  }
+  setScreen(html, false, function () {
+    var btns = screenEl.querySelectorAll("[data-choice]");
+    for (var b = 0; b < btns.length; b++) {
+      btns[b].addEventListener("click", function () {
+        if (busy) return;
+        var idx = parseInt(this.getAttribute("data-choice"), 10);
+        choose(i, idx);
+      });
+    }
+  });
+}
+
+function choose(i, c) {
+  var s = STATIONS[i];
+  var ch = s.choices[c];
+  state.rq += ch.rq;
+  state.gj += ch.gj;
+  state.picks.push({ stop: s.stop, label: ch.label });
+  var last = i === STATIONS.length - 1;
+  var html = ""
+    + '<p class="eyebrow">你的选择</p>'
+    + '<div class="card">'
+    + "<h2>" + esc(ch.label) + "</h2>"
+    + "<p>" + esc(ch.result) + "</p>"
+    + "</div>"
+    + '<button type="button" class="btn btn-primary" id="nextBtn">' + (last ? "驶向终点站" : "下一站") + "</button>";
+  setScreen(html, false, function () {
+    document.getElementById("nextBtn").addEventListener("click", function () {
+      if (busy) return;
+      if (last) {
+        renderEnding();
+      } else {
+        renderStation(i + 1);
+      }
+    });
+  });
+}
+
+function renderEnding() {
+  var key = endingFor(state.rq, state.gj);
+  var e = ENDINGS[key];
+  var html = ""
+    + '<p class="eyebrow">终点站 · 雾岛总站 · 00:15</p>'
+    + '<div class="card">'
+    + "<h2>" + esc(e.title) + "</h2>"
+    + "<p>" + esc(e.text) + "</p>"
+    + "</div>"
+    + "<h2 style=\"color:#f7f1e3;margin-top:20px;font-size:18px;\">今晚的选择</h2>"
+    + '<ul class="review">';
+  for (var i = 0; i < state.picks.length; i++) {
+    html += '<li><span class="st">' + esc(state.picks[i].stop) + "</span> —— " + esc(state.picks[i].label) + "</li>";
+  }
+  html += "</ul>"
+    + '<button type="button" class="btn btn-primary" id="againBtn">再开一班</button>';
+  setScreen(html, false, function () {
+    document.getElementById("againBtn").addEventListener("click", function () {
+      if (busy) return;
+      state = { step: 0, rq: 0, gj: 0, picks: [] };
+      renderStart();
+    });
+  });
+}
+
+renderStart(true);
+</script>
+</body>
+</html>
