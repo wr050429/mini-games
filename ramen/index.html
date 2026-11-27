@@ -32,6 +32,16 @@
   .muted { color: #b8b09a; font-size: 14px; }
   .rules { margin: 8px 0 0; padding-left: 20px; }
   .rules li { margin: 4px 0; }
+  .easy-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin-top: 12px;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .easy-row input { width: 24px; height: 24px; flex: none; accent-color: #e0a64a; }
   .bigbtn {
     display: block;
     width: 100%;
@@ -62,6 +72,7 @@
     touch-action: manipulation;
   }
   .ghostbtn:active { background: #2a3a4a; }
+  .ghostbtn:disabled { opacity: .45; cursor: default; }
   button:focus-visible { outline: 3px solid #f3ead3; outline-offset: 2px; }
   .hud {
     display: flex;
@@ -78,6 +89,7 @@
   .cust-name { font-size: 22px; font-weight: 700; }
   .cust-tag { color: #e0a64a; font-size: 14px; margin-left: 8px; }
   .speed-note { color: #e8b25c; font-size: 14px; }
+  .req-note { color: #e8b25c; font-size: 14px; font-weight: 700; }
   .track {
     position: relative;
     height: 30px;
@@ -87,8 +99,8 @@
     overflow: hidden;
     margin: 12px 0 8px;
   }
-  .zone-yellow { position: absolute; top: 0; bottom: 0; background: rgba(217, 164, 65, .45); }
   .zone-green { position: absolute; top: 0; bottom: 0; background: #6fae6d; }
+  .zone-perfect { position: absolute; top: 0; bottom: 0; background: #8fd694; }
   .pointer {
     position: absolute;
     top: -2px;
@@ -101,21 +113,22 @@
   }
   .legend { display: flex; gap: 16px; font-size: 14px; color: #b8b09a; flex-wrap: wrap; }
   .chip { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+  .chip-perfect { background: #8fd694; }
   .chip-green { background: #6fae6d; }
-  .chip-yellow { background: rgba(217, 164, 65, .8); }
   .chip-out { background: #16202b; border: 1px solid #4a5f74; }
   .feedback { text-align: center; padding: 8px 0 0; }
   .result-word { font-size: 28px; font-weight: 700; margin: 4px 0; }
   .result-word.good { color: #8fd694; }
   .result-word.ok { color: #e8c25c; }
-  .result-word.bad { color: #e0786a; }
+  .result-word.bad { color: #e88a7a; }
   .result-points { font-size: 18px; font-weight: 700; color: #e0a64a; margin: 0 0 4px; }
+  .topping-note { font-size: 16px; font-weight: 700; color: #e8b25c; }
   .fade-in { opacity: 0; transition: opacity 300ms ease-in; }
   .fade-in.show { opacity: 1; }
   .end-title { font-size: 30px; font-weight: 700; color: #e0a64a; text-align: center; margin: 8px 0; }
   .end-text { text-align: center; }
   .stats { text-align: center; color: #b8b09a; }
-  footer { text-align: center; color: #7e8b99; font-size: 13px; margin-top: 16px; }
+  footer { text-align: center; color: #93a3b1; font-size: 13px; margin-top: 16px; }
   @media (prefers-reduced-motion: reduce) {
     .fade-in { transition: none; }
   }
@@ -143,10 +156,12 @@
     <p>凌晨两点，你在街角支起拉面摊。今晚十位客人，每人一碗面——在指针扫到绿色区间的刹那点“下面！”，面才筋道。</p>
     <ul class="rules">
       <li>指针在时机条上左右来回扫，点“下面！”（或按空格键）定格。</li>
-      <li>落在绿区是“完美”，+2 分；黄区是“还行”，+1 分；区外就糊了，丢一颗心。</li>
-      <li>一共 3 颗心，丢完提前打烊。十位客人，单局约 3 分钟。</li>
-      <li>急性子的客人指针更快；越到后半夜，绿区越窄。</li>
+      <li>亮绿区是“完美”，+2 分；绿区是“还行”，+1 分；区外就糊了，丢一颗心。</li>
+      <li>从第 3 位客人起，指针会突然减速打乱节奏——别只靠数拍子。</li>
+      <li>有的客人要硬面（早按才完美）、要软面（晚按才完美），还有人要加料（出面成功后 1.2 秒内再按一次“加料！”）。</li>
+      <li>一共 3 颗心，丢完提前打烊。满分 22 分，十位客人，单局约 3 分钟。</li>
     </ul>
+    <label class="easy-row"><input type="checkbox" id="easyMode"> 轻松模式：绿区固定最宽、指针匀速、没有假动作、没有特殊要求、4 颗心</label>
     <p style="margin-top:16px;"><button id="startBtn" class="bigbtn" type="button">开摊！</button></p>
   </section>
 
@@ -161,15 +176,16 @@
     <div class="card">
       <div><span class="cust-name" id="custName"></span><span class="cust-tag" id="custTag"></span></div>
       <p id="custIntro"></p>
+      <p class="req-note" id="reqNote" hidden></p>
       <p class="speed-note" id="speedNote" hidden>这位客人很赶：指针更快。</p>
-      <div class="track" id="track" role="img" aria-label="时机条：指针左右扫动，绿区完美，黄区还行">
-        <div class="zone-yellow" id="zoneYellow"></div>
+      <div class="track" id="track" role="img" aria-label="时机条：指针左右扫动，亮绿区完美，绿区还行">
         <div class="zone-green" id="zoneGreen"></div>
+        <div class="zone-perfect" id="zonePerfect"></div>
         <div class="pointer" id="pointer"></div>
       </div>
       <div class="legend">
-        <span><span class="chip chip-green"></span>绿区：完美 +2</span>
-        <span><span class="chip chip-yellow"></span>黄区：还行 +1</span>
+        <span><span class="chip chip-perfect"></span>亮绿：完美 +2</span>
+        <span><span class="chip chip-green"></span>绿区：还行 +1</span>
         <span><span class="chip chip-out"></span>区外：糊了</span>
       </div>
     </div>
@@ -182,6 +198,10 @@
         <div class="result-word" id="resultWord" aria-live="polite"></div>
         <div class="result-points" id="resultPoints"></div>
         <p id="resultLine"></p>
+        <div id="toppingRow" hidden>
+          <p class="topping-note" id="toppingNote" aria-live="polite"></p>
+          <p><button id="toppingBtn" class="ghostbtn" type="button">加料！</button></p>
+        </div>
         <p><button id="nextBtn" class="ghostbtn" type="button">下一位客人</button></p>
       </div>
     </div>
@@ -203,59 +223,73 @@
 // ==PURE-CORE-START==
 // 纯逻辑核心：不依赖 DOM，节点测试直接从本文件提取这段验证。
 const CUSTOMERS = [
-  { name: '阿杰', tag: '加班到两点的程序员', intro: '连续改了三天 bug，终于把自己改没电了。', speed: 2200,
+  { name: '阿杰', tag: '加班到两点的程序员', intro: '连续改了三天 bug，终于把自己改没电了。', speed: 2200, req: 'normal', topping: false,
     perfect: '这面……比我的代码有弹性多了。', ok: '还行，至少比楼下那家强。', miss: '这面软得像我今天的生产环境。' },
-  { name: '小林', tag: '刚下夜班的护士', intro: '十二小时连轴转，只想吃口热的。', speed: 2200,
+  { name: '小林', tag: '刚下夜班的护士', intro: '十二小时连轴转，只想吃口热的。', speed: 2400, req: 'soft', topping: false,
+    reqText: '要软面：晚点按才完美——完美只算绿区后半段。',
     perfect: '天啊，这口汤让我活过来了。', ok: '能吃，谢了。下一班还来。', miss: '唉……连面都跟我一样没精神。' },
-  { name: '老白', tag: '失眠的诗人', intro: '写了四十行诗，删了四十一行。', speed: 2200,
+  { name: '老白', tag: '失眠的诗人', intro: '写了四十行诗，删了四十一行。', speed: 2600, req: 'normal', topping: false,
     perfect: '筋道得像一句好诗，咬下去有回声。', ok: '凑合，至少比我的灵感硬一点。', miss: '这面……是写给我看的吗？也太生了。' },
-  { name: '阿强', tag: '送外卖的小哥', intro: '今晚跑了三十单，自己还没吃上。', speed: 1400,
+  { name: '阿强', tag: '送外卖的小哥', intro: '今晚跑了三十单，自己还没吃上。', speed: 2000, req: 'hard', topping: false,
+    reqText: '要硬面：早点按才完美——完美只算绿区前半段。',
     perfect: '老板，这碗面我能打包带走当宵夜吗？哦，已经吃完了。', ok: '三分钟吃完，速度还行。', miss: '我赶时间，但这面……算了。' },
-  { name: '豆豆', tag: '刚下晚自习的高中生', intro: '偷偷跑出来吃面，明早还要默写。', speed: 2200,
+  { name: '豆豆', tag: '刚下晚自习的高中生', intro: '偷偷跑出来吃面，明早还要默写。', speed: 2200, req: 'normal', topping: true,
+    reqText: '要加料：出面成功后，1.2 秒内再按一次“加料！”，+1 分。',
     perfect: '哇！这比食堂的好吃一百倍！', ok: '还不错，明天带同桌来。', miss: '呜……我妈做的都比这个好。' },
-  { name: '老陈', tag: '退休的电车司机', intro: '开了四十年电车，第一次半夜坐下来。', speed: 2200,
+  { name: '老陈', tag: '退休的电车司机', intro: '开了四十年电车，第一次半夜坐下来。', speed: 2300, req: 'normal', topping: false,
     perfect: '这手艺，够开一家店了。', ok: '中规中矩，汤不错。', miss: '年轻人，火候还得练。' },
-  { name: '大刘', tag: '夜班出租车司机', intro: '拉完最后一单，油表见底，肚子也见底。', speed: 1400,
+  { name: '大刘', tag: '夜班出租车司机', intro: '拉完最后一单，油表见底，肚子也见底。', speed: 1700, req: 'hard', topping: false,
+    reqText: '要硬面：早点按才完美——完美只算绿区前半段。',
     perfect: '这口面，值我绕半个城来吃。', ok: '吃饱了，能再开两小时。', miss: '面糊了，人不能糊啊老板。' },
-  { name: '阿May', tag: '刚分手的姑娘', intro: '一个人走过来，眼圈有点红。', speed: 2200,
+  { name: '阿May', tag: '刚分手的姑娘', intro: '一个人走过来，眼圈有点红。', speed: 2300, req: 'normal', topping: true,
+    reqText: '要加料：出面成功后，1.2 秒内再按一次“加料！”，+1 分。',
     perfect: '……好吃。突然觉得明天也没那么糟。', ok: '谢谢，热乎乎的，挺好。', miss: '没事……面糊了也没关系，反正今晚什么都不顺。' },
-  { name: '小北', tag: '便利店夜班店员', intro: '趁店里没人，溜出来透口气。', speed: 1800,
+  { name: '小北', tag: '便利店夜班店员', intro: '趁店里没人，溜出来透口气。', speed: 2000, req: 'soft', topping: false,
+    reqText: '要软面：晚点按才完美——完美只算绿区后半段。',
     perfect: '这面筋道的！我们店里的关东煮输了。', ok: '还行，回去能接着值班了。', miss: '啊……我还是回去吃关东煮吧。' },
-  { name: '帽子先生', tag: '神秘访客', intro: '风衣领子竖得很高，只露出一双眼睛。', speed: 1600,
+  { name: '帽子先生', tag: '神秘访客', intro: '风衣领子竖得很高，只露出一双眼睛。', speed: 1500, req: 'normal', topping: false,
     perfect: '……很好。明晚同一时间，我还来。', ok: '可以。记住这个味道。', miss: '……算了，今晚不该出门。' }
 ];
 const HEARTS_START = 3;
+const HEARTS_EASY = 4;
 const GREEN_START = 0.18;   // 第一位客人绿区宽度（占条长比例）
-const GREEN_SHRINK = 0.008; // 每位客人绿区缩小的量
-const YELLOW_PAD = 0.09;    // 黄区在绿区每侧外扩的量
+const GREEN_SHRINK = 0.01;  // 每位客人绿区缩小的量（18% → 9%）
+const PERFECT_CENTER = 0.4; // 普通客人：完美区占绿区中央 40%
+const SLOW_EVENTS_MIN = 1;  // 每趟假动作减速次数下限
+const SLOW_EVENTS_MAX = 1;  // 上限（调参后：每趟恰好 1 次）
+const SLOW_FACTOR = 0.45;   // 减速时速度倍率
+const SLOW_MS = 200;        // 减速持续毫秒
 
-function greenWidth(i) { return GREEN_START - GREEN_SHRINK * i; }
+function greenWidth(i, easy) { return easy ? GREEN_START : GREEN_START - GREEN_SHRINK * i; }
 
-function makeZones(i, center) {
-  const gw = greenWidth(i);
+function makeZones(i, center, req, easy) {
+  const gw = greenWidth(i, easy);
   const gs = Math.min(Math.max(center - gw / 2, 0), 1 - gw);
   const ge = gs + gw;
-  const ys = Math.max(0, gs - YELLOW_PAD);
-  const ye = Math.min(1, ge + YELLOW_PAD);
-  return { greenStart: gs, greenEnd: ge, yellowStart: ys, yellowEnd: ye };
+  let ps, pe;
+  if (req === 'soft') { ps = gs + gw / 2; pe = ge; }
+  else if (req === 'hard') { ps = gs; pe = gs + gw / 2; }
+  else { ps = gs + gw * (1 - PERFECT_CENTER) / 2; pe = ps + gw * PERFECT_CENTER; }
+  return { greenStart: gs, greenEnd: ge, perfectStart: ps, perfectEnd: pe };
 }
 
 function judge(pos, z) {
-  if (pos >= z.greenStart && pos <= z.greenEnd) return 'perfect';
-  if (pos >= z.yellowStart && pos <= z.yellowEnd) return 'ok';
+  if (pos >= z.perfectStart && pos <= z.perfectEnd) return 'perfect';
+  if (pos >= z.greenStart && pos <= z.greenEnd) return 'ok';
   return 'miss';
 }
 
 function endingFor(score) {
-  if (score >= 16) return 'god';
-  if (score >= 10) return 'famous';
+  if (score >= 20) return 'god';
+  if (score >= 14) return 'famous';
   return 'practice';
 }
 
-function createGame() {
+function createGame(easy) {
+  const hearts = easy ? HEARTS_EASY : HEARTS_START;
   return {
-    index: 0, score: 0, hearts: HEARTS_START,
-    perfect: 0, ok: 0, miss: 0, over: false, earlyClose: false,
+    index: 0, score: 0, hearts: hearts, maxHearts: hearts,
+    perfect: 0, ok: 0, miss: 0, bonus: 0, over: false, earlyClose: false,
     serve: function (result) {
       if (this.over) return null;
       if (result === 'perfect') { this.score += 2; this.perfect++; }
@@ -265,7 +299,55 @@ function createGame() {
       this.index += 1;
       if (this.index >= CUSTOMERS.length) { this.over = true; return 'over'; }
       return 'next';
+    },
+    addBonus: function () {
+      if (this.over) return;
+      this.score += 1; this.bonus += 1;
     }
+  };
+}
+
+function triangle(t) {
+  const p = t % 2;
+  return p <= 1 ? p : 2 - p;
+}
+
+// 指针运动模型：三角波来回扫；slowdown 为 true 时，每趟扫动里随机出现
+// 1 次假动作减速（速度平滑降到约 45%，持续约 200ms 再恢复）。
+// firedAt 记录每次减速触发的 wall 时间（毫秒），供模拟与测试读取。
+function createMotion(sweepMs, slowdown) {
+  return {
+    sweepMs: sweepMs, slowdown: slowdown,
+    elapsed: 0, passIndex: -1, events: [], firedAt: [],
+    slowUntil: -1, factor: 1,
+    step: function (dtMs, nowMs) {
+      const pass = Math.floor(this.elapsed / this.sweepMs);
+      if (pass !== this.passIndex) {
+        this.passIndex = pass;
+        this.events = [];
+        if (this.slowdown) {
+          const n = SLOW_EVENTS_MIN + Math.floor(Math.random() * (SLOW_EVENTS_MAX - SLOW_EVENTS_MIN + 1));
+          for (let i = 0; i < n; i++) {
+            this.events.push({ phase: 0.2 + Math.random() * 0.6, fired: false });
+          }
+          this.events.sort(function (a, b) { return a.phase - b.phase; });
+        }
+      }
+      const phase = (this.elapsed / this.sweepMs) - pass;
+      for (let j = 0; j < this.events.length; j++) {
+        const ev = this.events[j];
+        if (!ev.fired && phase >= ev.phase) {
+          ev.fired = true;
+          this.slowUntil = nowMs + SLOW_MS;
+          this.firedAt.push(nowMs);
+        }
+      }
+      const target = nowMs < this.slowUntil ? SLOW_FACTOR : 1;
+      this.factor += (target - this.factor) * Math.min(1, dtMs / 60);
+      this.elapsed += dtMs * this.factor;
+      return triangle(this.elapsed / this.sweepMs);
+    },
+    position: function () { return triangle(this.elapsed / this.sweepMs); }
   };
 }
 // ==PURE-CORE-END==
@@ -285,22 +367,27 @@ try {
   reduceMotion = false;
 }
 
+let easyMode = false;
+try {
+  easyMode = window.localStorage ? localStorage.getItem('ramen-easy') === '1' : false;
+} catch (e) {
+  easyMode = false;
+}
+
 let game = null;
 let zones = null;
-let state = 'start'; // start | playing | feedback | over
+let state = 'start'; // start | playing | topping | feedback | over
 let paused = false; // 暂停时指针冻结，下面按钮与空格都不可点
 let shownIndex = 0;
 let sweepMs = 2200;
 let currentPos = 0;
+let motion = null;
 let rafId = null;
 let stepTimer = null;
-let elapsed = 0;
 let lastTs = 0;
-
-function triangle(t) {
-  const p = t % 2;
-  return p <= 1 ? p : 2 - p;
-}
+let lastOutcome = 'next';
+let toppingTimer = null;
+let toppingCountdown = null;
 
 function renderPointer() {
   const w = $('track').clientWidth - 4;
@@ -309,29 +396,25 @@ function renderPointer() {
 
 function startLoop() {
   stopLoop();
-  elapsed = 0;
+  const slow = !easyMode && game.index >= 2;
+  motion = createMotion(sweepMs, slow);
   lastTs = 0;
   if (reduceMotion) {
-    // 分段跳动：每程 14 步离散跳位，不做连续扫动
-    const steps = 14;
-    let step = 0;
-    let dir = 1;
+    // 减速模式：每程 14 步离散跳位；假动作减速表现为同一步多停留几拍
+    // （位置变化变慢），不做连续扫动、不闪烁。
+    const interval = sweepMs / 14;
     stepTimer = setInterval(function () {
       if (paused) return;
-      step += dir;
-      if (step >= steps) { step = steps; dir = -1; }
-      else if (step <= 0) { step = 0; dir = 1; }
-      currentPos = step / steps;
+      currentPos = Math.round(motion.step(interval, Date.now()) * 14) / 14;
       renderPointer();
-    }, sweepMs / steps);
+    }, interval);
   } else {
     const tick = function (ts) {
       if (!lastTs) lastTs = ts;
       const dt = Math.min(ts - lastTs, 50);
       lastTs = ts;
       if (!paused) {
-        elapsed += dt;
-        currentPos = triangle(elapsed / sweepMs);
+        currentPos = motion.step(dt, ts);
         renderPointer();
       }
       if (state === 'playing') rafId = requestAnimationFrame(tick);
@@ -345,13 +428,18 @@ function stopLoop() {
   if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
 }
 
+function clearToppingTimers() {
+  if (toppingTimer) { clearTimeout(toppingTimer); toppingTimer = null; }
+  if (toppingCountdown) { clearInterval(toppingCountdown); toppingCountdown = null; }
+}
+
 function renderZones() {
-  const y = $('zoneYellow');
   const g = $('zoneGreen');
-  y.style.left = (zones.yellowStart * 100) + '%';
-  y.style.width = ((zones.yellowEnd - zones.yellowStart) * 100) + '%';
+  const p = $('zonePerfect');
   g.style.left = (zones.greenStart * 100) + '%';
   g.style.width = ((zones.greenEnd - zones.greenStart) * 100) + '%';
+  p.style.left = (zones.perfectStart * 100) + '%';
+  p.style.width = ((zones.perfectEnd - zones.perfectStart) * 100) + '%';
 }
 
 const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#c65b4e" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
@@ -360,7 +448,7 @@ function renderHud() {
   $('custCount').textContent = '第 ' + (shownIndex + 1) + ' / ' + CUSTOMERS.length + ' 位';
   $('scoreText').textContent = '得分 ' + game.score;
   let h = '';
-  for (let i = 0; i < HEARTS_START; i++) {
+  for (let i = 0; i < game.maxHearts; i++) {
     h += '<span class="' + (i < game.hearts ? '' : 'lost') + '">' + HEART_SVG + '</span>';
   }
   $('hearts').innerHTML = h;
@@ -373,15 +461,24 @@ function loadCustomer() {
   $('custName').textContent = c.name;
   $('custTag').textContent = c.tag;
   $('custIntro').textContent = c.intro;
-  $('speedNote').hidden = c.speed >= 2000;
-  sweepMs = c.speed;
+  $('speedNote').hidden = easyMode || c.speed >= 2000;
+  const req = easyMode ? 'normal' : c.req;
+  if (!easyMode && c.reqText) {
+    $('reqNote').hidden = false;
+    $('reqNote').textContent = c.reqText;
+  } else {
+    $('reqNote').hidden = true;
+  }
+  sweepMs = easyMode ? 2200 : c.speed;
   const center = 0.28 + Math.random() * 0.44;
-  zones = makeZones(game.index, center);
+  zones = makeZones(game.index, center, req, easyMode);
   renderZones();
   renderHud();
   const fb = $('feedback');
   fb.hidden = true;
   fb.classList.remove('show');
+  $('toppingRow').hidden = true;
+  clearToppingTimers();
   $('serveBtn').disabled = false;
   paused = false;
   $('pauseBtn').textContent = '暂停';
@@ -397,13 +494,56 @@ function togglePause() {
   $('serveBtn').disabled = paused;
 }
 
+function startToppingWindow() {
+  state = 'topping';
+  $('toppingRow').hidden = false;
+  $('toppingBtn').disabled = false;
+  $('nextBtn').disabled = true;
+  $('nextBtn').textContent = '下一位客人';
+  $('toppingNote').textContent = '加料窗口：1.2 秒内再按一次“加料！”，+1 分。';
+  $('toppingBtn').focus({ preventScroll: true });
+  let remain = 1200;
+  toppingCountdown = setInterval(function () {
+    remain -= 100;
+    if (remain <= 0) {
+      $('toppingNote').textContent = '加料窗口过了。';
+    } else {
+      $('toppingNote').textContent = '加料窗口：还剩 ' + (remain / 1000).toFixed(1) + ' 秒';
+    }
+  }, 100);
+  toppingTimer = setTimeout(function () { resolveTopping(false); }, 1200);
+}
+
+function resolveTopping(pressed) {
+  if (state !== 'topping') return;
+  clearToppingTimers();
+  if (pressed) {
+    game.addBonus();
+    renderHud();
+    $('resultPoints').textContent += ' + 加料 1 分';
+    $('toppingNote').textContent = '加了料！+1 分。';
+  } else {
+    $('toppingNote').textContent = '没加料，就这样上桌。';
+  }
+  $('toppingBtn').disabled = true;
+  state = 'feedback';
+  $('nextBtn').disabled = false;
+  $('nextBtn').textContent = lastOutcome === 'over' ? '看今晚的结果' : '下一位客人';
+  $('nextBtn').focus({ preventScroll: true });
+}
+
+function pressTopping() {
+  if (state !== 'topping') return;
+  resolveTopping(true);
+}
+
 function serve() {
   if (state !== 'playing' || paused || !game) return;
   state = 'feedback';
   stopLoop();
   const c = CUSTOMERS[game.index];
   const result = judge(currentPos, zones);
-  const outcome = game.serve(result);
+  lastOutcome = game.serve(result);
   renderHud();
   $('serveBtn').disabled = true;
   const word = $('resultWord');
@@ -425,13 +565,17 @@ function serve() {
     points.textContent = '丢一颗心';
     line.textContent = c.name + '：' + c.miss;
   }
-  $('nextBtn').textContent = outcome === 'over' ? '看今晚的结果' : '下一位客人';
   const fb = $('feedback');
   fb.hidden = false;
   // 强制重排后再加 show 类，保证 300ms 淡入每次都生效
   void fb.offsetWidth;
   fb.classList.add('show');
-  $('nextBtn').focus({ preventScroll: true });
+  if (c.topping && result !== 'miss' && !easyMode) {
+    startToppingWindow();
+  } else {
+    $('nextBtn').textContent = lastOutcome === 'over' ? '看今晚的结果' : '下一位客人';
+    $('nextBtn').focus({ preventScroll: true });
+  }
 }
 
 function next() {
@@ -448,13 +592,13 @@ function showEnd() {
   $('earlyNote').hidden = !game.earlyClose;
   $('endTitle').textContent = ENDINGS[key].title;
   $('endText').textContent = ENDINGS[key].text;
-  $('endStats').textContent = '今晚得分 ' + game.score + ' 分 · 完美 ' + game.perfect + ' 碗 · 还行 ' + game.ok + ' 碗 · 糊了 ' + game.miss + ' 碗';
+  $('endStats').textContent = '今晚得分 ' + game.score + ' 分 · 完美 ' + game.perfect + ' 碗 · 还行 ' + game.ok + ' 碗 · 糊了 ' + game.miss + ' 碗 · 加料 ' + game.bonus + ' 次';
   $('endScreen').hidden = false;
   $('replayBtn').focus({ preventScroll: true });
 }
 
 function startGame() {
-  game = createGame();
+  game = createGame(easyMode);
   state = 'playing';
   $('startScreen').hidden = true;
   $('endScreen').hidden = true;
@@ -462,22 +606,41 @@ function startGame() {
   loadCustomer();
 }
 
+$('easyMode').checked = easyMode;
+$('easyMode').addEventListener('change', function () {
+  easyMode = $('easyMode').checked;
+  try { localStorage.setItem('ramen-easy', easyMode ? '1' : '0'); } catch (e) {}
+});
 $('startBtn').addEventListener('click', startGame);
 $('replayBtn').addEventListener('click', startGame);
 $('serveBtn').addEventListener('click', serve);
 $('pauseBtn').addEventListener('click', togglePause);
+$('toppingBtn').addEventListener('click', pressTopping);
 $('nextBtn').addEventListener('click', next);
 
 document.addEventListener('keydown', function (e) {
   if (e.code !== 'Space' && e.key !== ' ') return;
   // 焦点已在对应按钮上时交给原生点击处理，避免一次按键触发两次
-  if (state === 'playing' && !paused && e.target.id !== 'serveBtn') { e.preventDefault(); serve(); }
+  if (state === 'topping' && e.target.id !== 'toppingBtn') { e.preventDefault(); pressTopping(); }
+  else if (state === 'playing' && !paused && e.target.id !== 'serveBtn') { e.preventDefault(); serve(); }
   else if (state === 'feedback' && e.target.id !== 'nextBtn') { e.preventDefault(); next(); }
 });
 
 window.addEventListener('resize', function () {
   if (state === 'playing') renderPointer();
 });
+
+// 测试钩子：仅供本地 jsdom 冒烟测试读取状态，不影响游戏。
+window.__ramenDebug = {
+  state: function () { return state; },
+  game: function () { return game; },
+  zones: function () { return zones; },
+  sweepMs: function () { return sweepMs; },
+  currentPos: function () { return currentPos; },
+  motion: function () { return motion; },
+  easyMode: function () { return easyMode; },
+  setPos: function (p) { currentPos = p; }
+};
 </script>
 </body>
 </html>

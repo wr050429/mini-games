@@ -32,12 +32,19 @@
   .cell.ship .cell-inner{ background:#33424e; }
   .cell.ship.lit .cell-inner{ background:rgba(224,166,74,.45); border-color:var(--accent); }
   .cell.mirror.hint .cell-inner{ outline:3px solid var(--accent); outline-offset:-1px; }
+  .cell.auto .cell-inner{ border-style:dashed; border-color:#8a97a3; }
+  .cell.gate .cell-inner{ border-style:dotted; }
+  .cell.switch .cell-inner{ background:#2c3a44; }
+  .cell.switch.on .cell-inner{ background:rgba(224,166,74,.35); border-color:var(--accent); }
   .cell svg{ display:block; width:78%; height:78%; }
   .beam-svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; opacity:0; transition:opacity 300ms ease-out; }
   .beam-svg.on{ opacity:1; }
   .beam-svg polyline{ fill:none; stroke:var(--accent); stroke-width:.09; stroke-linecap:round; stroke-linejoin:round; opacity:.92; }
   .status{ display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:14px; color:var(--muted); margin:8px 0; }
   .status b{ color:var(--card); }
+  .tip{ color:var(--muted); font-size:14px; text-align:center; margin:6px 0 0; }
+  .easy-row{ display:flex; align-items:center; gap:10px; margin-top:12px; font-size:15px; }
+  .easy-row input{ width:22px; height:22px; accent-color:#e0a64a; flex:none; }
   .lv-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .lv-btn{ min-height:88px; border-radius:12px; border:2px solid var(--accent); background:var(--panel); color:var(--card); font-size:15px; font-weight:700; cursor:pointer; font-family:inherit; padding:8px 4px; touch-action:manipulation; }
   .lv-btn small{ display:block; font-weight:400; font-size:12px; color:var(--muted); margin-top:2px; }
@@ -62,7 +69,8 @@
       <h2>故事</h2>
       <p>雾夜，灯塔的透镜坏了几块，船只等在港外。你是今夜的守夜人：转动镜片，把灯光一路引到船上。</p>
       <h2>怎么玩</h2>
-      <p>1. 灯塔在棋盘上固定发光，光沿直线走。<br>2. 点一下镜片，它旋转 90°，改变光的方向。<br>3. 光遇到礁石会停住；照亮全部船只即过关。<br>4. 共 6 关，旋转次数越少，星星越多。</p>
+      <p>1. 灯塔在棋盘上固定发光，光沿直线走。<br>2. 点一下镜片，它旋转 90°，改变光的方向。<br>3. 光遇到礁石会停住；照亮全部船只即过关。<br>4. 共 12 关，每关有步数上限，旋转次数越少，星星越多。<br>5. 后面的夜里会出现：两座灯塔、自己转的镜片、要先点亮开关才开的“门”。</p>
+      <label class="easy-row"><input type="checkbox" id="easy-toggle"> 轻松模式：不限步数，慢慢想（默认是正常难度，有步数上限）</label>
       <div class="btnrow"><button class="btn" id="btn-start" type="button">开始守夜</button></div>
     </div>
     <p class="sub">单局约 3–10 分钟 · 进度保存在本机</p>
@@ -76,12 +84,13 @@
   </section>
 
   <section id="screen-game" class="hidden">
-    <div class="status"><span id="game-title">第一夜</span><span>旋转 <b id="rot-count">0</b> 次</span></div>
+    <div class="status"><span id="game-title">第一夜</span><span>旋转 <b id="rot-count">0</b>/<b id="cap-count">–</b> 次</span></div>
     <div class="status"><span id="progress" aria-live="polite">已照亮 0 艘船</span><span>最优 <b id="opt-count">–</b> 次</span></div>
     <div class="board-wrap">
       <div class="board" id="board"></div>
-      <svg class="beam-svg" id="beam" aria-hidden="true"><polyline id="beam-line" points=""></polyline></svg>
+      <svg class="beam-svg" id="beam" aria-hidden="true"></svg>
     </div>
+    <p class="tip" id="level-tip"></p>
     <p class="sub" style="text-align:center">点一下镜片旋转 90°，把光引到所有船上。</p>
     <div class="btnrow" style="justify-content:center">
       <button class="btn ghost" id="btn-hint" type="button">提示</button>
@@ -89,7 +98,7 @@
       <button class="btn ghost" id="btn-levels" type="button">关卡选择</button>
     </div>
   </section>
-</div>
+</main>
 
 <div class="overlay hidden" id="overlay-win" role="dialog" aria-modal="true" aria-labelledby="win-title">
   <div class="card">
@@ -103,102 +112,195 @@
   </div>
 </div>
 
+<div class="overlay hidden" id="overlay-fail" role="dialog" aria-modal="true" aria-labelledby="fail-title">
+  <div class="card">
+    <h2 id="fail-title">步数用完了</h2>
+    <p id="fail-text"></p>
+    <div class="btnrow" style="justify-content:center">
+      <button class="btn" id="btn-retry" type="button">再试一次</button>
+      <button class="btn ghost-dark" id="btn-fail-levels" type="button">关卡选择</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay hidden" id="overlay-end" role="dialog" aria-modal="true" aria-labelledby="end-title">
   <div class="card">
     <h2 id="end-title">天亮了</h2>
-    <p>六艘船都平安进港。雾还没有散，但灯还亮着——守夜人又守住了一夜。</p>
+    <p>十二夜，十二次守夜，船都平安进港了。雾还没有散，但灯还亮着——守夜人又守住了一夜，又一夜。</p>
     <p>港外还有雾，港内已有光。明夜见。</p>
     <div class="btnrow" style="justify-content:center">
       <button class="btn" id="btn-again" type="button">再守一夜</button>
       <button class="btn ghost-dark" id="btn-end-levels" type="button">关卡选择</button>
     </div>
   </div>
-</main>
-
+</div>
 <script>
 'use strict';
 /* __PURE_LOGIC_START__ */
-/* 关卡数据：o 为初始朝向，sol 为设计解朝向（仅供验证脚本使用，游戏内不用） */
 const LEVELS = [
-  { name:'初试', size:5, light:{r:0,c:0,dir:'E'},
-    mirrors:[ {r:0,c:2,o:'/',sol:'\\'} ],
-    walls:[[1,3],[4,4]], ships:[[3,2]] },
-  { name:'转弯', size:5, light:{r:0,c:0,dir:'E'},
-    mirrors:[ {r:0,c:3,o:'/',sol:'\\'}, {r:3,c:3,o:'\\',sol:'/'} ],
-    walls:[[1,1],[4,4]], ships:[[3,0]] },
-  { name:'双船', size:5, light:{r:0,c:0,dir:'E'},
-    mirrors:[ {r:0,c:3,o:'/',sol:'\\'}, {r:3,c:3,o:'\\',sol:'/'}, {r:3,c:0,o:'/',sol:'\\'}, {r:1,c:0,o:'\\',sol:'/'} ],
-    walls:[[2,2],[2,4],[4,3]], ships:[[3,1],[1,2]] },
-  { name:'回环', size:6, light:{r:0,c:0,dir:'E'},
-    mirrors:[ {r:0,c:4,o:'/',sol:'\\'}, {r:4,c:4,o:'\\',sol:'/'}, {r:4,c:0,o:'/',sol:'\\'}, {r:2,c:0,o:'\\',sol:'/'} ],
-    walls:[[1,2],[3,3],[5,5],[5,1]], ships:[[4,2],[2,3]] },
-  { name:'三船', size:6, light:{r:0,c:0,dir:'E'},
-    mirrors:[ {r:0,c:5,o:'/',sol:'\\'}, {r:5,c:5,o:'\\',sol:'/'}, {r:5,c:1,o:'/',sol:'\\'}, {r:3,c:1,o:'\\',sol:'/'}, {r:3,c:4,o:'/',sol:'\\'} ],
-    walls:[[1,3],[2,2],[4,0],[4,2]], ships:[[5,3],[3,3],[4,4]] },
-  { name:'归港', size:6, light:{r:0,c:0,dir:'E'},
-    mirrors:[ {r:0,c:2,o:'/',sol:'\\'}, {r:2,c:2,o:'\\',sol:'/'}, {r:2,c:0,o:'/',sol:'\\'}, {r:1,c:0,o:'\\',sol:'/'}, {r:1,c:4,o:'/',sol:'\\'}, {r:3,c:4,o:'\\',sol:'/'} ],
-    walls:[[3,0],[4,1],[4,5],[5,3],[0,4]], ships:[[2,1],[1,2],[3,2]] }
+  { name:'初试', tip:'点一下镜片，它旋转 90°。', cap:3, size:5, lights:[{r:0,c:0,dir:'E'}],
+    mirrors:[ {r:0,c:2,o:'/',t:'n'} ],
+    walls:[[1,3],[4,4]], ships:[[3,2]], switches:[] },
+  { name:'转弯', tip:'光可以转弯，一块镜片不够就用两块。', cap:4, size:5, lights:[{r:0,c:0,dir:'E'}],
+    mirrors:[ {r:0,c:3,o:'/',t:'n'}, {r:3,c:3,o:'\\',t:'n'} ],
+    walls:[[1,1],[4,4]], ships:[[3,0]], switches:[] },
+  { name:'双船', tip:'一束光可以照亮两艘船——让船排在光路上。', cap:6, size:5, lights:[{r:0,c:0,dir:'E'}],
+    mirrors:[ {r:0,c:3,o:'/',t:'n'}, {r:3,c:3,o:'\\',t:'n'}, {r:3,c:0,o:'/',t:'n'}, {r:1,c:0,o:'\\',t:'n'} ],
+    walls:[[2,2],[2,4],[4,3]], ships:[[3,1],[1,2]], switches:[] },
+  { name:'回环', tip:'光可以绕圈，别怕它兜回来。', cap:6, size:6, lights:[{r:0,c:0,dir:'E'}],
+    mirrors:[ {r:0,c:4,o:'/',t:'n'}, {r:4,c:4,o:'\\',t:'n'}, {r:4,c:0,o:'/',t:'n'}, {r:2,c:0,o:'\\',t:'n'} ],
+    walls:[[1,2],[3,3],[5,5],[5,1]], ships:[[4,2],[2,3]], switches:[] },
+  { name:'三船', tip:'三艘船，一束光，慢慢排。', cap:7, size:6, lights:[{r:0,c:0,dir:'E'}],
+    mirrors:[ {r:0,c:5,o:'/',t:'n'}, {r:5,c:5,o:'\\',t:'n'}, {r:5,c:1,o:'/',t:'n'}, {r:3,c:1,o:'\\',t:'n'}, {r:3,c:4,o:'/',t:'n'} ],
+    walls:[[1,3],[2,2],[4,0],[4,2]], ships:[[5,3],[3,3],[4,4]], switches:[] },
+  { name:'双灯塔', tip:'今夜有两座灯塔。两束光都要顾到，船要同时亮着才算过关。', cap:6, size:6, lights:[{r:0,c:0,dir:'E'},{r:5,c:5,dir:'W'}],
+    mirrors:[ {r:0,c:3,o:'/',t:'n'}, {r:2,c:3,o:'\\',t:'n'}, {r:5,c:2,o:'/',t:'n'}, {r:3,c:2,o:'\\',t:'n'} ],
+    walls:[[1,1],[4,4]], ships:[[1,3],[2,1],[3,5]], switches:[] },
+  { name:'归港', tip:'六块镜片，三艘船，步数要省着用。', cap:8, size:6, lights:[{r:0,c:0,dir:'E'}],
+    mirrors:[ {r:0,c:2,o:'/',t:'n'}, {r:2,c:2,o:'\\',t:'n'}, {r:2,c:0,o:'/',t:'n'}, {r:1,c:0,o:'\\',t:'n'}, {r:1,c:4,o:'/',t:'n'}, {r:3,c:4,o:'\\',t:'n'} ],
+    walls:[[3,0],[4,1],[4,5],[5,3],[0,4]], ships:[[2,1],[1,2],[3,2]], switches:[] },
+  { name:'自动镜', tip:'有的镜片会自己转——你每转一块镜片，它也跟着转一格。数好步数。', cap:5, size:6, lights:[{r:0,c:0,dir:'E'}],
+    mirrors:[ {r:0,c:4,o:'/',t:'n'}, {r:4,c:4,o:'\\',t:'a'}, {r:4,c:1,o:'/',t:'n'}, {r:1,c:1,o:'\\',t:'a'}, {r:5,c:0,o:'/',t:'n'} ],
+    walls:[[2,2],[3,5]], ships:[[1,5],[4,2]], switches:[] },
+  { name:'顺序之门', tip:'暗着的那块是‘门’：先让光照到开关，它才会开始反光。', cap:6, size:6, lights:[{r:0,c:0,dir:'E'}],
+    mirrors:[ {r:0,c:2,o:'/',t:'n'}, {r:3,c:2,o:'/',t:'n'}, {r:3,c:0,o:'/',t:'g',sw:0} ],
+    walls:[[1,4],[4,4]], ships:[[5,0],[4,0]], switches:[{r:3,c:5}] },
+  { name:'双灯塔·自动镜', tip:'两座灯塔，又多了一块自己转的镜片。', cap:6, size:6, lights:[{r:0,c:0,dir:'E'},{r:5,c:5,dir:'W'}],
+    mirrors:[ {r:0,c:3,o:'/',t:'n'}, {r:3,c:3,o:'\\',t:'a'}, {r:3,c:0,o:'/',t:'n'}, {r:5,c:2,o:'/',t:'n'} ],
+    walls:[[1,4],[4,1]], ships:[[3,1],[1,0],[2,2]], switches:[] },
+  { name:'雾中三门', tip:'门、自己转的镜片、两座灯塔——都来了。先开门，再引光。', cap:6, size:6, lights:[{r:0,c:0,dir:'E'},{r:5,c:5,dir:'W'}],
+    mirrors:[ {r:0,c:4,o:'/',t:'n'}, {r:2,c:4,o:'\\',t:'a'}, {r:2,c:1,o:'\\',t:'g',sw:0}, {r:5,c:3,o:'/',t:'n'}, {r:4,c:3,o:'\\',t:'n'} ],
+    walls:[[1,5],[3,1]], ships:[[0,1],[2,3],[4,5]], switches:[{r:2,c:2}] },
+  { name:'雾夜终章', tip:'最后一夜，什么都有。慢慢来，雾会散的。', cap:6, size:6, lights:[{r:0,c:0,dir:'E'},{r:5,c:5,dir:'W'}],
+    mirrors:[ {r:0,c:4,o:'/',t:'n'}, {r:2,c:4,o:'\\',t:'a'}, {r:2,c:1,o:'\\',t:'g',sw:0}, {r:5,c:3,o:'/',t:'n'}, {r:4,c:3,o:'\\',t:'a'}, {r:1,c:1,o:'\\',t:'n'} ],
+    walls:[[3,0],[5,1]], ships:[[1,5],[2,3],[4,5],[4,4]], switches:[{r:2,c:2}] }
 ];
 
 function flip(o){ return o==='/' ? '\\' : '/'; }
-
 const DIRS = {N:[-1,0], E:[0,1], S:[1,0], W:[0,-1]};
 const REFLECT = {'/':{E:'N',N:'E',W:'S',S:'W'}, '\\':{E:'S',S:'E',W:'N',N:'W'}};
 
-/* 光线追踪：orients 为 {"r,c": "/" 或 "\\"}；返回 {lit:Set, path:[[r,c]...], done:bool} */
-function traceBeam(level, orients){
+/* 正常镜片在 mirrors 里的下标 */
+function normIdx(level){
+  const out = [];
+  level.mirrors.forEach(function(m,i){ if(!m.t || m.t==='n') out.push(i); });
+  return out;
+}
+
+/* 单次光线追踪：orientMap 含普通+自动镜当前朝向；activeGates 为激活的触发镜 "r,c" 集合
+   返回 {lit:Set, hitSwitches:Set(下标), paths:[[[r,c]...]...]} */
+function traceAll(level, orientMap, activeGates){
   const size = level.size;
   const wall = new Set(level.walls.map(function(p){ return p[0]+','+p[1]; }));
   const ship = new Set(level.ships.map(function(p){ return p[0]+','+p[1]; }));
-  const lit = new Set();
-  const path = [[level.light.r, level.light.c]];
-  let r = level.light.r, c = level.light.c, d = level.light.dir;
-  const seen = new Set();
-  for(;;){
-    const dd = DIRS[d]; r += dd[0]; c += dd[1];
-    if(r<0 || r>=size || c<0 || c>=size) break;
-    const k = r+','+c;
-    if(wall.has(k)) break;
-    const sk = k+','+d;
-    if(seen.has(sk)) break;
-    seen.add(sk);
-    path.push([r,c]);
-    if(ship.has(k)) lit.add(k);
-    const o = orients[k];
-    if(o) d = REFLECT[o][d];
+  const swMap = {};
+  level.switches.forEach(function(s,i){ swMap[s.r+','+s.c] = i; });
+  const gateMap = {};
+  level.mirrors.forEach(function(m){
+    if(m.t==='g') gateMap[m.r+','+m.c] = m;
+  });
+  const lit = new Set(), hitSwitches = new Set(), paths = [];
+  level.lights.forEach(function(L){
+    const path = [[L.r, L.c]];
+    let r = L.r, c = L.c, d = L.dir;
+    const seen = new Set();
+    for(;;){
+      const dd = DIRS[d]; r += dd[0]; c += dd[1];
+      if(r<0 || r>=size || c<0 || c>=size) break;
+      const k = r+','+c;
+      if(wall.has(k)) break;
+      const sk = k+','+d;
+      if(seen.has(sk)) break;
+      seen.add(sk);
+      path.push([r,c]);
+      if(ship.has(k)) lit.add(k);
+      if(k in swMap) hitSwitches.add(swMap[k]);
+      const o = orientMap[k];
+      if(o){ d = REFLECT[o][d]; continue; }
+      const g = gateMap[k];
+      if(g && activeGates.has(k)){ d = REFLECT[g.o][d]; }
+    }
+    paths.push(path);
+  });
+  return {lit:lit, hitSwitches:hitSwitches, paths:paths};
+}
+
+/* 完整状态追踪：normStr 为普通镜朝向串；phase 为总旋转数 mod 4；latch 为已触发的开关位掩码
+   返回 {lit:Set, latch, paths, done}（触发具有不动点语义：开关一旦点亮，本局内保持激活） */
+function traceState(level, normStr, phase, latch){
+  const ni = normIdx(level);
+  let curLatch = latch;
+  for(let iter=0; iter<4; iter++){
+    const orientMap = {};
+    ni.forEach(function(mi, j){ orientMap[level.mirrors[mi].r+','+level.mirrors[mi].c] = normStr[j]; });
+    level.mirrors.forEach(function(m){
+      if(m.t==='a') orientMap[m.r+','+m.c] = (phase % 2 === 1) ? flip(m.o) : m.o;
+    });
+    const activeGates = new Set();
+    level.mirrors.forEach(function(m){
+      if(m.t==='g' && (curLatch & (1 << m.sw))) activeGates.add(m.r+','+m.c);
+    });
+    const res = traceAll(level, orientMap, activeGates);
+    let nextLatch = curLatch;
+    res.hitSwitches.forEach(function(s){ nextLatch |= (1 << s); });
+    if(nextLatch === curLatch){
+      return {lit:res.lit, latch:curLatch, paths:res.paths, done: res.lit.size===level.ships.length};
+    }
+    curLatch = nextLatch;
   }
-  return {lit:lit, path:path, done: lit.size===level.ships.length};
+  return {lit:new Set(), latch:curLatch, paths:[], done:false};
 }
 
-function stateSolved(level, state){
-  const orients = {};
-  level.mirrors.forEach(function(m,i){ orients[m.r+','+m.c] = state[i]; });
-  return traceBeam(level, orients).done;
+function initialState(level){
+  const ni = normIdx(level);
+  const normStr = ni.map(function(mi){ return level.mirrors[mi].o; }).join('');
+  const t0 = traceState(level, normStr, 0, 0);
+  return {norm:normStr, phase:0, latch:t0.latch};
 }
 
-/* BFS：从给定朝向状态出发，到最近可解状态的最少旋转数，以及第一步应转的镜片下标（null 表示已解，-1 表示无解） */
-function bfs(level, startState){
-  const n = level.mirrors.length;
-  const seen = new Set([startState]);
-  const q = [[startState, 0, null]];
+/* BFS：返回 {dist, first}；first 为普通镜片在 normIdx 里的序号（null=已解，-1=无解） */
+function bfs(level){
+  const ni = normIdx(level);
+  const n = ni.length;
+  const start = initialState(level);
+  const key = function(norm, phase, latch){ return norm+'|'+phase+'|'+latch; };
+  const seen = new Set([key(start.norm, start.phase, start.latch)]);
+  const q = [[start.norm, start.phase, start.latch, 0, null]];
   while(q.length){
     const item = q.shift();
-    const state = item[0], dist = item[1], first = item[2];
-    if(stateSolved(level, state)) return {dist:dist, first:first};
+    const norm = item[0], phase = item[1], latch = item[2], dist = item[3], first = item[4];
+    if(traceState(level, norm, phase, latch).done) return {dist:dist, first:first};
     for(let i=0;i<n;i++){
-      const arr = state.split(''); arr[i] = flip(arr[i]);
-      const ns = arr.join('');
-      if(!seen.has(ns)){ seen.add(ns); q.push([ns, dist+1, first===null ? i : first]); }
+      const arr = norm.split(''); arr[i] = flip(arr[i]);
+      const nn = arr.join('');
+      const np = (phase+1)%4;
+      const t = traceState(level, nn, np, latch);
+      const k = key(nn, np, t.latch);
+      if(!seen.has(k)){ seen.add(k); q.push([nn, np, t.latch, dist+1, first===null ? i : first]); }
     }
   }
   return {dist:-1, first:-1};
 }
+
 /* __PURE_LOGIC_END__ */
 
 /* ============ 图标（内联 SVG，不用 emoji） ============ */
 function svgMirror(o){
   const line = o==='/' ? '<line x1="5" y1="19" x2="19" y2="5"/>' : '<line x1="5" y1="5" x2="19" y2="19"/>';
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#e8dcc0" stroke-width="2.6" stroke-linecap="round" fill="none">'+line+'</g></svg>';
+}
+function svgAuto(o){
+  const line = o==='/' ? '<line x1="5" y1="19" x2="19" y2="5"/>' : '<line x1="5" y1="5" x2="19" y2="19"/>';
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#e8dcc0" stroke-width="2.6" stroke-linecap="round" fill="none">'+line+'</g><path d="M18.5 3.5 A6.5 6.5 0 1 0 19.5 9" fill="none" stroke="#e0a64a" stroke-width="1.8" stroke-linecap="round"/><path d="M19.5 6.2 L19.7 9.4 L16.8 8.2 Z" fill="#e0a64a"/></svg>';
+}
+function svgGate(o, active){
+  const line = o==='/' ? '<line x1="5" y1="19" x2="19" y2="5"/>' : '<line x1="5" y1="5" x2="19" y2="19"/>';
+  const col = active ? '#e0a64a' : '#8a97a3';
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="'+col+'" stroke-width="2.6" stroke-linecap="round" fill="none">'+line+'</g><rect x="15.5" y="15.5" width="6" height="6" rx="1" fill="none" stroke="'+col+'" stroke-width="1.8"/></svg>';
+}
+function svgSwitch(on){
+  if(on) return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L19 12 L12 21 L5 12 Z" fill="#e0a64a"/><circle cx="12" cy="12" r="2.6" fill="#1f2a33"/></svg>';
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L19 12 L12 21 L5 12 Z" fill="none" stroke="#8a97a3" stroke-width="2"/></svg>';
 }
 function svgShip(){
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L12 12 L18.5 12 Z" fill="#e0a64a"/><rect x="11.3" y="3" width="1.4" height="10" fill="#efe6d4"/><path d="M3.5 14 L20.5 14 L17.5 19.5 L6.5 19.5 Z" fill="#efe6d4"/></svg>';
@@ -211,15 +313,16 @@ function svgStar(filled){
 }
 
 /* ============ 存档 ============ */
-const SAVE_KEY = 'fog-lighthouse-save-v1';
-let save = {unlocked:1, stars:{}};
+const SAVE_KEY = 'fog-lighthouse-save-v2';
+let save = {unlocked:1, stars:{}, easy:false};
 try{
   const raw = localStorage.getItem(SAVE_KEY);
   if(raw){
     const p = JSON.parse(raw);
     if(p && typeof p==='object'){
-      if(typeof p.unlocked==='number') save.unlocked = Math.min(6, Math.max(1, p.unlocked));
+      if(typeof p.unlocked==='number') save.unlocked = Math.min(12, Math.max(1, p.unlocked));
       if(p.stars && typeof p.stars==='object') save.stars = p.stars;
+      if(typeof p.easy==='boolean') save.easy = p.easy;
     }
   }
 }catch(e){}
@@ -227,7 +330,7 @@ function writeSave(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 
 /* ============ 状态与界面 ============ */
 const $ = function(s){ return document.querySelector(s); };
-let levelIdx = 0, orients = [], rotations = 0, optimal = 0, won = false;
+let levelIdx = 0, orients = [], rotations = 0, phase = 0, latch = 0, optimal = 0, won = false, failed = false;
 
 function show(id){
   ['screen-start','screen-levels','screen-game'].forEach(function(x){
@@ -237,25 +340,58 @@ function show(id){
 function cellLabel(r,c,kind){
   return '第'+(r+1)+'行第'+(c+1)+'列 '+kind;
 }
-function mirrorLabel(r,c,o){
-  return cellLabel(r,c,'镜片，当前朝向 '+o+'，点按旋转');
+function normStr(){
+  const ni = normIdx(LEVELS[levelIdx]);
+  return ni.map(function(mi){ return orients[mi]; }).join('');
+}
+/* 从任意状态出发的 BFS（供提示按钮用；纯逻辑区的 bfs 只从开局出发） */
+function bfsFrom(level, startNorm, startPhase, startLatch){
+  const ni = normIdx(level);
+  const n = ni.length;
+  const key = function(norm, ph, la){ return norm+'|'+ph+'|'+la; };
+  const seen = new Set([key(startNorm, startPhase, startLatch)]);
+  const q = [[startNorm, startPhase, startLatch, 0, null]];
+  while(q.length){
+    const item = q.shift();
+    const norm = item[0], ph = item[1], la = item[2], dist = item[3], first = item[4];
+    if(traceState(level, norm, ph, la).done) return {dist:dist, first:first};
+    for(let i=0;i<n;i++){
+      const arr = norm.split(''); arr[i] = flip(arr[i]);
+      const nn = arr.join('');
+      const np = (ph+1)%4;
+      const t = traceState(level, nn, np, la);
+      const k = key(nn, np, t.latch);
+      if(!seen.has(k)){ seen.add(k); q.push([nn, np, t.latch, dist+1, first===null ? i : first]); }
+    }
+  }
+  return {dist:-1, first:-1};
 }
 
 function startLevel(i){
   levelIdx = i;
   const lv = LEVELS[i];
   orients = lv.mirrors.map(function(m){ return m.o; });
-  rotations = 0; won = false;
-  optimal = bfs(lv, orients.join('')).dist;
+  rotations = 0; phase = 0; won = false; failed = false;
+  latch = initialState(lv).latch;
+  optimal = bfs(lv).dist;
   document.getElementById('game-title').textContent = '第'+(i+1)+'夜 · '+lv.name;
   document.getElementById('rot-count').textContent = '0';
+  document.getElementById('cap-count').textContent = save.easy ? '∞' : String(lv.cap);
   document.getElementById('opt-count').textContent = String(optimal);
+  document.getElementById('level-tip').textContent = lv.tip;
+  ['overlay-win','overlay-fail','overlay-end'].forEach(function(x){ document.getElementById(x).classList.add('hidden'); });
   buildBoard();
   updateBeam(true);
   show('screen-game');
   window.scrollTo(0,0);
-  var firstMirror = document.querySelector('#board button[aria-label*="镜片"]');
+  var firstMirror = document.querySelector('#board button[data-mirror]');
   if(firstMirror){ firstMirror.focus(); }
+}
+
+function mirrorAria(m, o){
+  if(!m.t || m.t==='n') return '镜片，当前朝向 '+o+'，点按旋转';
+  if(m.t==='a') return '自动镜片，当前朝向 '+o+'，你每转一块镜片它也跟着转，不可直接点按';
+  return '触发镜，门，当前朝向 '+o+'，需要先点亮开关才能反光，不可直接点按';
 }
 
 function buildBoard(){
@@ -264,9 +400,14 @@ function buildBoard(){
   const board = document.getElementById('board');
   board.style.gridTemplateColumns = 'repeat('+n+', 1fr)';
   board.innerHTML = '';
-  document.getElementById('beam').setAttribute('viewBox','0 0 '+n+' '+n);
+  const beam = document.getElementById('beam');
+  beam.setAttribute('viewBox','0 0 '+n+' '+n);
+  beam.innerHTML = lv.lights.map(function(_,i){ return '<polyline id="beam-line-'+i+'" points=""></polyline>'; }).join('');
   const wall = new Set(lv.walls.map(function(p){ return p[0]+','+p[1]; }));
   const ship = new Set(lv.ships.map(function(p){ return p[0]+','+p[1]; }));
+  const swMap = {};
+  lv.switches.forEach(function(s,i){ swMap[s.r+','+s.c] = i; });
+  const lightSet = new Set(lv.lights.map(function(L){ return L.r+','+L.c; }));
   const mir = {};
   lv.mirrors.forEach(function(m,idx){ mir[m.r+','+m.c] = idx; });
   for(let r=0;r<n;r++){
@@ -277,7 +418,7 @@ function buildBoard(){
       const inner = document.createElement('span');
       inner.className = 'cell-inner';
       const k = r+','+c;
-      if(lv.light.r===r && lv.light.c===c){
+      if(lightSet.has(k)){
         btn.classList.add('light');
         btn.setAttribute('aria-label', cellLabel(r,c,'灯塔光源，固定发光'));
         inner.innerHTML = svgLight();
@@ -292,13 +433,36 @@ function buildBoard(){
         btn.setAttribute('aria-label', cellLabel(r,c,'船只，未照亮'));
         inner.innerHTML = svgShip();
         btn.disabled = true;
+      }else if(k in swMap){
+        btn.classList.add('switch');
+        btn.dataset.switch = String(swMap[k]);
+        btn.dataset.r = String(r);
+        btn.dataset.c = String(c);
+        btn.setAttribute('aria-label', cellLabel(r,c,'开关，未点亮'));
+        inner.innerHTML = svgSwitch(false);
+        btn.disabled = true;
       }else if(k in mir){
         const idx = mir[k];
-        btn.classList.add('mirror');
-        btn.dataset.mirror = String(idx);
-        btn.setAttribute('aria-label', mirrorLabel(r,c,orients[idx]));
-        inner.innerHTML = svgMirror(orients[idx]);
-        btn.addEventListener('click', function(){ rotateMirror(idx); });
+        const m = lv.mirrors[idx];
+        if(!m.t || m.t==='n'){
+          btn.classList.add('mirror');
+          btn.dataset.mirror = String(idx);
+          btn.setAttribute('aria-label', cellLabel(r,c,mirrorAria(m, orients[idx])));
+          inner.innerHTML = svgMirror(orients[idx]);
+          btn.addEventListener('click', function(){ rotateMirror(idx); });
+        }else if(m.t==='a'){
+          btn.classList.add('mirror','auto');
+          btn.dataset.automirror = String(idx);
+          btn.setAttribute('aria-label', cellLabel(r,c,mirrorAria(m, orients[idx])));
+          inner.innerHTML = svgAuto(orients[idx]);
+          btn.disabled = true;
+        }else{
+          btn.classList.add('mirror','gate','off');
+          btn.dataset.gate = String(idx);
+          btn.setAttribute('aria-label', cellLabel(r,c,'触发镜，门，未激活，需要先点亮开关'));
+          inner.innerHTML = svgGate(m.o, false);
+          btn.disabled = true;
+        }
       }else{
         btn.setAttribute('aria-label', cellLabel(r,c,'空格子'));
         btn.disabled = true;
@@ -310,16 +474,27 @@ function buildBoard(){
 }
 
 function rotateMirror(idx){
-  if(won) return;
+  if(won || failed) return;
   orients[idx] = flip(orients[idx]);
   rotations++;
+  phase = rotations % 4;
   const lv = LEVELS[levelIdx];
+  lv.mirrors.forEach(function(m,j){
+    if(m.t==='a'){
+      orients[j] = flip(orients[j]);
+      const btn = document.querySelector('[data-automirror="'+j+'"]');
+      if(btn){
+        btn.querySelector('.cell-inner').innerHTML = svgAuto(orients[j]);
+        btn.setAttribute('aria-label', cellLabel(m.r,m.c,mirrorAria(m, orients[j])));
+      }
+    }
+  });
   const btn = document.querySelector('[data-mirror="'+idx+'"]');
   if(btn){
     btn.classList.remove('hint');
     btn.querySelector('.cell-inner').innerHTML = svgMirror(orients[idx]);
     const m = lv.mirrors[idx];
-    btn.setAttribute('aria-label', mirrorLabel(m.r,m.c,orients[idx]));
+    btn.setAttribute('aria-label', cellLabel(m.r,m.c,mirrorAria(m, orients[idx])));
   }
   document.getElementById('rot-count').textContent = String(rotations);
   updateBeam(false);
@@ -327,11 +502,12 @@ function rotateMirror(idx){
 
 function updateBeam(first){
   const lv = LEVELS[levelIdx];
-  const orientsMap = {};
-  lv.mirrors.forEach(function(m,i){ orientsMap[m.r+','+m.c] = orients[i]; });
-  const res = traceBeam(lv, orientsMap);
-  const line = document.getElementById('beam-line');
-  line.setAttribute('points', res.path.map(function(p){ return (p[1]+0.5)+' '+(p[0]+0.5); }).join(' '));
+  const res = traceState(lv, normStr(), phase, latch);
+  latch = res.latch;
+  res.paths.forEach(function(path,i){
+    const line = document.getElementById('beam-line-'+i);
+    if(line) line.setAttribute('points', path.map(function(p){ return (p[1]+0.5)+' '+(p[0]+0.5); }).join(' '));
+  });
   const beam = document.getElementById('beam');
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(first && !reduce){
@@ -346,38 +522,68 @@ function updateBeam(first){
     const parts = btn.dataset.ship.split(',');
     btn.setAttribute('aria-label', cellLabel(+parts[0], +parts[1], '船只，'+(lit?'已照亮':'未照亮')));
   });
-  document.getElementById('progress').textContent = '已照亮 '+res.lit.size+'/'+lv.ships.length+' 艘船';
+  document.querySelectorAll('[data-switch]').forEach(function(btn){
+    const on = (latch & (1 << (+btn.dataset.switch))) !== 0;
+    btn.classList.toggle('on', on);
+    btn.querySelector('.cell-inner').innerHTML = svgSwitch(on);
+    btn.setAttribute('aria-label', cellLabel(+btn.dataset.r, +btn.dataset.c, '开关，'+(on?'已点亮':'未点亮')));
+  });
+  document.querySelectorAll('[data-gate]').forEach(function(btn){
+    const idx = +btn.dataset.gate;
+    const m = lv.mirrors[idx];
+    const active = (latch & (1 << m.sw)) !== 0;
+    btn.classList.toggle('off', !active);
+    btn.querySelector('.cell-inner').innerHTML = svgGate(m.o, active);
+    btn.setAttribute('aria-label', cellLabel(m.r,m.c,'触发镜，门，'+(active?'已激活，正在反光':'未激活，需要先点亮开关')));
+  });
+  let prog = '已照亮 '+res.lit.size+'/'+lv.ships.length+' 艘船';
+  if(lv.switches.length){
+    let on = 0;
+    for(let s=0;s<lv.switches.length;s++){ if(latch & (1 << s)) on++; }
+    prog += ' · 开关 '+on+'/'+lv.switches.length;
+  }
+  document.getElementById('progress').textContent = prog;
   if(res.done && !won){
     won = true;
     setTimeout(winLevel, 350);
+  }else if(!res.done && !won && !failed && !save.easy && rotations >= lv.cap){
+    failed = true;
+    setTimeout(failLevel, 350);
   }
 }
 
 function onHint(){
   const lv = LEVELS[levelIdx];
-  const res = bfs(lv, orients.join(''));
+  const res = bfsFrom(lv, normStr(), phase, latch);
   if(res.dist===0 || res.first==null || res.first<0) return;
+  const ni = normIdx(lv);
   document.querySelectorAll('.cell.mirror.hint').forEach(function(b){ b.classList.remove('hint'); });
-  const btn = document.querySelector('[data-mirror="'+res.first+'"]');
+  const btn = document.querySelector('[data-mirror="'+ni[res.first]+'"]');
   if(btn){ btn.classList.add('hint'); btn.focus(); }
 }
 
 function winLevel(){
   const lv = LEVELS[levelIdx];
-  const orientsMap = {};
-  lv.mirrors.forEach(function(m,i){ orientsMap[m.r+','+m.c] = orients[i]; });
-  if(!traceBeam(lv, orientsMap).done) return;
-  const stars = rotations<=optimal ? 3 : (rotations<=optimal+3 ? 2 : 1);
+  const res = traceState(lv, normStr(), phase, latch);
+  if(!res.done) return;
+  const stars = rotations<=optimal ? 3 : (rotations<=optimal+1 ? 2 : 1);
   const key = String(levelIdx+1);
   if(!save.stars[key] || save.stars[key]<stars) save.stars[key] = stars;
-  if(levelIdx+1<6 && save.unlocked<levelIdx+2) save.unlocked = levelIdx+2;
-  if(levelIdx+1===6) save.unlocked = 6;
+  if(levelIdx+1<12 && save.unlocked<levelIdx+2) save.unlocked = levelIdx+2;
+  if(levelIdx+1===12) save.unlocked = 12;
   writeSave();
   document.getElementById('win-stars').innerHTML = [0,1,2].map(function(k){ return svgStar(k<stars); }).join('');
-  document.getElementById('win-text').textContent = '用了 '+rotations+' 次旋转（最优 '+optimal+' 次），第 '+(levelIdx+1)+' 夜守住了。';
-  document.getElementById('btn-next').textContent = levelIdx+1<6 ? '下一关' : '看结局';
+  document.getElementById('win-text').textContent = '用了 '+rotations+' 次旋转（最优 '+optimal+' 次'+(save.easy?'，轻松模式':'，上限 '+lv.cap+' 次')+'），第 '+(levelIdx+1)+' 夜守住了。';
+  document.getElementById('btn-next').textContent = levelIdx+1<12 ? '下一关' : '看结局';
   document.getElementById('overlay-win').classList.remove('hidden');
   document.getElementById('btn-next').focus();
+}
+
+function failLevel(){
+  const lv = LEVELS[levelIdx];
+  document.getElementById('fail-text').textContent = '这夜用了 '+rotations+' 次旋转，上限是 '+lv.cap+' 次（最优 '+optimal+' 次）。再想想，或者点“提示”看看。';
+  document.getElementById('overlay-fail').classList.remove('hidden');
+  document.getElementById('btn-retry').focus();
 }
 
 function renderLevels(){
@@ -403,11 +609,20 @@ function renderLevels(){
 }
 
 /* ============ 事件与入口 ============ */
+document.getElementById('easy-toggle').checked = !!save.easy;
+document.getElementById('easy-toggle').addEventListener('change', function(){
+  save.easy = this.checked;
+  writeSave();
+});
 document.getElementById('btn-start').addEventListener('click', function(){ renderLevels(); show('screen-levels'); });
 document.getElementById('btn-back-start').addEventListener('click', function(){ show('screen-start'); });
 document.getElementById('btn-levels').addEventListener('click', function(){ renderLevels(); show('screen-levels'); });
 document.getElementById('btn-win-levels').addEventListener('click', function(){
   document.getElementById('overlay-win').classList.add('hidden');
+  renderLevels(); show('screen-levels');
+});
+document.getElementById('btn-fail-levels').addEventListener('click', function(){
+  document.getElementById('overlay-fail').classList.add('hidden');
   renderLevels(); show('screen-levels');
 });
 document.getElementById('btn-end-levels').addEventListener('click', function(){
@@ -418,12 +633,16 @@ document.getElementById('btn-reset').addEventListener('click', function(){ start
 document.getElementById('btn-hint').addEventListener('click', onHint);
 document.getElementById('btn-next').addEventListener('click', function(){
   document.getElementById('overlay-win').classList.add('hidden');
-  if(levelIdx+1<6){
+  if(levelIdx+1<12){
     startLevel(levelIdx+1);
   }else{
     document.getElementById('overlay-end').classList.remove('hidden');
     document.getElementById('btn-again').focus();
   }
+});
+document.getElementById('btn-retry').addEventListener('click', function(){
+  document.getElementById('overlay-fail').classList.add('hidden');
+  startLevel(levelIdx);
 });
 document.getElementById('btn-again').addEventListener('click', function(){
   document.getElementById('overlay-end').classList.add('hidden');

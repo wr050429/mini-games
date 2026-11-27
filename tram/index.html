@@ -122,7 +122,34 @@
     font-size: 15px;
   }
   .review li:last-child { border-bottom: none; }
-  .review .st { color: #7a5f1e; }
+  .review .st { color: #d9a441; }
+
+  /* 随身记事：游戏进行中可见，列出已收集的线索 */
+  .notebook {
+    margin-top: 16px;
+    background: #1d2a37;
+    border: 1px solid #33475a;
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .notebook h3 { margin: 0 0 8px; font-size: 15px; color: #d9a441; letter-spacing: 2px; }
+  .notebook ul { list-style: none; margin: 0; padding: 0; }
+  .notebook li { font-size: 14px; color: #eef0f2; padding: 6px 0; border-bottom: 1px solid #2c3a48; }
+  .notebook li:last-child { border-bottom: none; }
+  .notebook .empty { font-size: 14px; color: #9fb0c0; margin: 0; }
+  .notebook .hint { font-size: 14px; color: #d9a441; margin: 10px 0 0; }
+
+  /* 轻松模式开关 */
+  .easy {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin: 16px 0 0;
+    cursor: pointer;
+    color: #eef0f2;
+  }
+  .easy input { width: 22px; height: 22px; accent-color: #d9a441; flex: none; }
 
   .screen { opacity: 1; transition: opacity 300ms ease; }
   .screen.fading { opacity: 0; pointer-events: none; }
@@ -135,10 +162,13 @@
 <main class="wrap">
   <div class="window" role="img" aria-label="车窗外的夜空，有星星和月亮"><span class="glow"></span></div>
   <div id="screen" class="screen" aria-live="polite"></div>
+  <div id="notebook" class="notebook" hidden></div>
 </main>
 
 <script id="game-data">
 // 纯逻辑数据：五站乘客、选项与效果、结局判定（不碰 DOM，可被 node 验证脚本提取执行）
+// 每站 3 个选项：人情 / 规矩 / 留意（追问）。留意不加人情也不加规矩，但会记下一条线索。
+// 第五站的留意还会拿到灯塔币（hasCoin），是隐藏结局的必要条件之一。
 var STATIONS = [
   {
     time: "23:40", stop: "鹿鸣站",
@@ -150,7 +180,8 @@ var STATIONS = [
     ],
     choices: [
       { label: "让他上车", result: "你打开车门，他把纸箱放在膝盖上，小声说了句“谢谢”。车厢里多了一个人，也多了一点人气。", rq: 1, gj: 0 },
-      { label: "按规矩请他下车", result: "你摇摇头，他后退一步，站在站台上目送电车开走。后视镜里，他的影子越来越小。", rq: 0, gj: 1 }
+      { label: "按规矩请他下车", result: "你摇摇头，他后退一步，站在站台上目送电车开走。后视镜里，他的影子越来越小。", rq: 0, gj: 1 },
+      { label: "看看他的工牌", result: "你低头看了眼他胸前的工牌。公司名字印得很清楚——可这家公司，三年前就倒闭了。而他刚才说，自己上周才被裁员。", rq: 0, gj: 0, clue: "上班族的工牌：公司三年前就倒闭了，可他说自己上周才被裁员。" }
     ]
   },
   {
@@ -163,7 +194,8 @@ var STATIONS = [
     ],
     choices: [
       { label: "到站叫醒他", result: "你轻轻敲了敲座椅，他惊醒过来，抓起书包冲下车，跑了两步又回头挥了挥手。", rq: 1, gj: 0 },
-      { label: "让他睡到终点站", result: "你没有叫他。电车继续往前开，他睡得很安稳，只是离家越来越远。", rq: 0, gj: 1 }
+      { label: "让他睡到终点站", result: "你没有叫他。电车继续往前开，他睡得很安稳，只是离家越来越远。", rq: 0, gj: 1 },
+      { label: "看看他的车票和书包", result: "你瞥了一眼他手里的车票——方向是反的。他书包的拉链没拉好，露出一本图书馆的书，还书日期是昨天。", rq: 0, gj: 0, clue: "学生的车票：方向是反的。书包里有本图书馆的书，昨天就该还了。" }
     ]
   },
   {
@@ -176,7 +208,8 @@ var STATIONS = [
     ],
     choices: [
       { label: "提醒她坐反了", result: "你告诉她这班车是往西开的。她愣了一下，然后笑了：“还好你说了，不然蛋糕就送到别人家去了。”她在下一站下了车。", rq: 1, gj: 1 },
-      { label: "沉默", result: "你没有说话。她坐在窗边看着外面的灯，一路都在小声算着时间。", rq: 0, gj: 0 }
+      { label: "沉默", result: "你没有说话。她坐在窗边看着外面的灯，一路都在小声算着时间。", rq: 0, gj: 0 },
+      { label: "看看她的车票", result: "你顺手看了眼她手里的车票：终点站是反方向。可她刚才说，是去看孙子。", rq: 0, gj: 0, clue: "老奶奶的车票：终点在反方向。可她说，是去看孙子。" }
     ]
   },
   {
@@ -189,7 +222,8 @@ var STATIONS = [
     ],
     choices: [
       { label: "让他唱一首", result: "吉他声在车厢里响起来，很轻，像怕吵醒谁。你开着车，听完了整首歌。", rq: 1, gj: 0 },
-      { label: "请他保持安静", result: "你指了指“请保持安静”的牌子。他点点头，把吉他抱在怀里，一路上都没再出声。", rq: 0, gj: 1 }
+      { label: "请他保持安静", result: "你指了指“请保持安静”的牌子。他点点头，把吉他抱在怀里，一路上都没再出声。", rq: 0, gj: 1 },
+      { label: "听听他哼的调子", result: "吉他盒上贴着一枚褪色的灯塔贴纸。你仔细听他哼的调子——这首歌你听过，是守塔人常哼的那首。", rq: 0, gj: 0, clue: "歌手的吉他盒：贴着一枚灯塔贴纸。他哼的调子，是守塔人常哼的那首歌。" }
     ]
   },
   {
@@ -201,13 +235,16 @@ var STATIONS = [
       "他把一枚旧硬币放在投币箱边上，硬币上刻着一座灯塔。"
     ],
     choices: [
-      { label: "收下古币", result: "你收下了那枚硬币，很沉，带着雨水的凉意。他点了点头，坐到了最后一排。", rq: 1, gj: 0 },
-      { label: "坚持刷卡", result: "你指了指刷卡机。他沉默了一会儿，把硬币收回口袋，刷了卡，坐到了最后一排。", rq: 0, gj: 1 }
+      { label: "收下古币", result: "你收下硬币，把它投进投币箱。硬币落下去，发出一声轻响。他点了点头，坐到了最后一排。", rq: 1, gj: 0 },
+      { label: "坚持刷卡", result: "你指了指刷卡机。他沉默了一会儿，把硬币收回口袋，刷了卡，坐到了最后一排。", rq: 0, gj: 1 },
+      { label: "多问一句：这枚硬币是哪儿来的？", result: "他顿了顿，没有把硬币投进投币箱，而是轻轻放在你的手心。“替我带给守夜人。”他说，“今晚的信，得有人送。”硬币还带着一点温度。", rq: 0, gj: 0, clue: "神秘人的硬币：一枚旧灯塔币。他说：替我带给守夜人，今晚的信，得有人送。", coin: true }
     ]
   }
 ];
 
 // 结局判定：人情 rq >= 3 为高，规矩 gj >= 3 为高
+// 深夜好人的“线索 < 3”写的是典型路径（一路选好人、不留意）；人情 >= 3 且线索 >= 3 在五站里做不到
+// （要 3 条线索就得在三站选留意，只剩两站能拿人情，最多 2 点），所以下面那行兜底永远走不到。
 var ENDINGS = {
   model: {
     title: "模范司机",
@@ -224,21 +261,35 @@ var ENDINGS = {
   plain: {
     title: "平平无奇的一夜",
     text: "没什么特别的事发生。电车准点出发，准点到达，车厢里上来五个人，又下去五个人。只是一班普通的末班车——或者说，今晚的你，选择了普通。普通也没什么不好。明天，电车还会再来。"
+  },
+  hidden: {
+    title: "雾夜来信",
+    text: "你跟着雨衣人穿过站台，走进雾里。灯塔的光在雾上缓缓扫过一圈，又扫回来。他在灯塔门口停下，从怀里取出一封没有名字的信，放在门边的石台上——信封上只有一枚小小的蜡封，印着一座灯。“今晚的信，得有人送。”他说，“守夜人收不收，轮不到我管。可信，总得有人送到灯塔。”他转身走进雾里，脚步声很快就听不见了。你没有拆信，也没有追问。有些事，知道一个角就够了。你只知道，从今晚起，末班车上多了一个会留意乘客的司机——而雾里那盏灯，今晚亮得比平时久一点。"
   }
 };
 
-function endingFor(rq, gj) {
+function endingFor(rq, gj, clues) {
   if (rq >= 3 && gj >= 3) return "model";
-  if (rq >= 3) return "kind";
+  if (rq >= 3 && gj < 3 && clues < 3) return "kind";
   if (gj >= 3) return "strict";
+  if (rq >= 3) return "kind";
   return "plain";
+}
+
+// 隐藏结局的线索门槛：正常 3 条，轻松模式 2 条
+function hiddenThreshold(easy) { return easy ? 2 : 3; }
+
+// 终点站出现“跟上去看看”的条件：线索够数 + 持有灯塔币
+function hiddenAvailable(clueCount, hasCoin, easy) {
+  return hasCoin && clueCount >= hiddenThreshold(easy);
 }
 </script>
 
 <script>
 // 界面逻辑
-var state = { step: 0, rq: 0, gj: 0, picks: [] };
+var state = { step: 0, rq: 0, gj: 0, picks: [], clues: [], hasCoin: false, easy: false };
 var screenEl = document.getElementById("screen");
+var notebookEl = document.getElementById("notebook");
 var busy = false;
 var reduceMotion = false;
 try {
@@ -246,6 +297,14 @@ try {
 } catch (e) {
   reduceMotion = false;
 }
+
+function loadEasy() {
+  try { return window.localStorage.getItem("tram-easy") === "1"; } catch (e) { return false; }
+}
+function saveEasy(v) {
+  try { window.localStorage.setItem("tram-easy", v ? "1" : "0"); } catch (e) {}
+}
+state.easy = loadEasy();
 
 function esc(s) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -290,20 +349,58 @@ function routeDots(current) {
   return out + "</div>";
 }
 
+// 随身记事面板：游戏进行中可见，列出已收集的线索
+function renderNotebook() {
+  if (notebookEl.hidden) return;
+  var html = "<h3>随身记事</h3>";
+  if (state.clues.length === 0) {
+    html += '<p class="empty">还没有记下什么。留意乘客身上的细节，也许能写下来。</p>';
+  } else {
+    html += "<ul>";
+    for (var i = 0; i < state.clues.length; i++) {
+      html += "<li>" + esc(state.clues[i]) + "</li>";
+    }
+    html += "</ul>";
+  }
+  if (state.easy) {
+    var need = hiddenThreshold(state.easy) - state.clues.length;
+    if (need > 0) {
+      html += '<p class="hint">还差 ' + need + " 条线索……</p>";
+    } else if (!state.hasCoin && state.step < 5) {
+      html += '<p class="hint">还差一枚灯塔币——留意那个捏着硬币的乘客。</p>';
+    } else if (state.hasCoin) {
+      html += '<p class="hint">线索够了，留意终点站。</p>';
+    } else {
+      html += '<p class="hint">线索够了。</p>';
+    }
+  }
+  notebookEl.innerHTML = html;
+}
+function showNotebook() { notebookEl.hidden = false; renderNotebook(); }
+function hideNotebook() { notebookEl.hidden = true; }
+
 function renderStart(instant) {
+  hideNotebook();
   var html = ""
     + '<p class="eyebrow">深夜 · 末班车 · 五站路</p>'
     + "<h1>最后一班电车</h1>"
     + '<p class="sub">你是末班电车的司机。23:40 从鹿鸣站发车，开往雾岛总站。</p>'
     + '<p>今晚有五位乘客会上车。每个人都有一个小小的请求，你可以答应，也可以按规矩来。你的选择不会立刻有结果——到了终点站，今晚会给你一个答案。</p>'
     + '<ul class="howto">'
-    + "<li>每站一位乘客，两个选项，不计时，慢慢选。</li>"
-    + "<li>选择没有对错，但每一次都会留下一点痕迹。</li>"
+    + "<li>每站一位乘客，三个选项，不计时，慢慢选。</li>"
+    + "<li>第三个选项是“留意”：多看一眼、多问一句。不加人情，也不加规矩，但会记在随身记事里。</li>"
+    + "<li>有些细节，只有留意了才会看见。</li>"
     + "<li>大约 5 分钟可以开完一班。</li>"
     + "</ul>"
+    + '<label class="easy"><input type="checkbox" id="easyMode"' + (state.easy ? " checked" : "") + "> 轻松模式（线索更容易攒够，记事里会有提示）</label>"
     + '<button type="button" class="btn btn-primary" id="startBtn">发车</button>'
     + '<p class="note">提示：支持键盘操作，Tab 键移动，Enter 键选择。</p>';
   setScreen(html, instant, function () {
+    var cb = document.getElementById("easyMode");
+    cb.addEventListener("change", function () {
+      state.easy = cb.checked;
+      saveEasy(state.easy);
+    });
     document.getElementById("startBtn").addEventListener("click", function () {
       if (busy) return;
       renderStation(0);
@@ -312,6 +409,7 @@ function renderStart(instant) {
 }
 
 function renderStation(i) {
+  state.step = i;
   var s = STATIONS[i];
   var html = ""
     + '<p class="eyebrow">第 ' + (i + 1) + " 站 / 共 5 站</p>"
@@ -337,6 +435,7 @@ function renderStation(i) {
       });
     }
   });
+  showNotebook();
 }
 
 function choose(i, c) {
@@ -344,7 +443,10 @@ function choose(i, c) {
   var ch = s.choices[c];
   state.rq += ch.rq;
   state.gj += ch.gj;
+  if (ch.clue) state.clues.push(ch.clue);
+  if (ch.coin) state.hasCoin = true;
   state.picks.push({ stop: s.stop, label: ch.label });
+  renderNotebook();
   var last = i === STATIONS.length - 1;
   var html = ""
     + '<p class="eyebrow">你的选择</p>'
@@ -352,12 +454,13 @@ function choose(i, c) {
     + "<h2>" + esc(ch.label) + "</h2>"
     + "<p>" + esc(ch.result) + "</p>"
     + "</div>"
+    + (ch.clue ? '<p class="note">已记入随身记事。</p>' : "")
     + '<button type="button" class="btn btn-primary" id="nextBtn">' + (last ? "驶向终点站" : "下一站") + "</button>";
   setScreen(html, false, function () {
     document.getElementById("nextBtn").addEventListener("click", function () {
       if (busy) return;
       if (last) {
-        renderEnding();
+        renderTerminal();
       } else {
         renderStation(i + 1);
       }
@@ -365,8 +468,36 @@ function choose(i, c) {
   });
 }
 
-function renderEnding() {
-  var key = endingFor(state.rq, state.gj);
+function renderTerminal() {
+  state.step = 5;
+  var avail = hiddenAvailable(state.clues.length, state.hasCoin, state.easy);
+  var html = ""
+    + '<p class="eyebrow">终点站 · 雾岛总站 · 00:15</p>'
+    + '<div class="card">'
+    + "<h2>雾岛总站</h2>"
+    + "<p>电车缓缓停稳，雾岛总站到了。站台上一个人也没有，只有站牌在雾里亮着。</p>"
+    + "<p>雨衣人下了车，没有回头，沿着站台往灯塔的方向走去。雾很浓，他的身影很快就淡了。</p>"
+    + (state.hasCoin ? "<p>你摸了摸口袋里的硬币，它还带着一点温度。</p>" : "")
+    + "</div>"
+    + '<button type="button" class="btn" id="homeBtn">回车库休息</button>'
+    + (avail ? '<button type="button" class="btn btn-primary" id="followBtn">跟上去看看</button>' : "");
+  setScreen(html, false, function () {
+    document.getElementById("homeBtn").addEventListener("click", function () {
+      if (busy) return;
+      renderEnding(endingFor(state.rq, state.gj, state.clues.length));
+    });
+    var fb = document.getElementById("followBtn");
+    if (fb) {
+      fb.addEventListener("click", function () {
+        if (busy) return;
+        renderEnding("hidden");
+      });
+    }
+  });
+  showNotebook();
+}
+
+function renderEnding(key) {
   var e = ENDINGS[key];
   var html = ""
     + '<p class="eyebrow">终点站 · 雾岛总站 · 00:15</p>'
@@ -380,11 +511,23 @@ function renderEnding() {
     html += '<li><span class="st">' + esc(state.picks[i].stop) + "</span> —— " + esc(state.picks[i].label) + "</li>";
   }
   html += "</ul>"
+    + "<h2 style=\"color:#f7f1e3;margin-top:20px;font-size:18px;\">今晚的记事</h2>"
+    + '<ul class="review">';
+  if (state.clues.length === 0) {
+    html += "<li>今晚没有记下什么。</li>";
+  } else {
+    for (var j = 0; j < state.clues.length; j++) {
+      html += "<li>" + esc(state.clues[j]) + "</li>";
+    }
+  }
+  html += "</ul>"
     + '<button type="button" class="btn btn-primary" id="againBtn">再开一班</button>';
+  hideNotebook();
   setScreen(html, false, function () {
     document.getElementById("againBtn").addEventListener("click", function () {
       if (busy) return;
-      state = { step: 0, rq: 0, gj: 0, picks: [] };
+      var easy = state.easy;
+      state = { step: 0, rq: 0, gj: 0, picks: [], clues: [], hasCoin: false, easy: easy };
       renderStart();
     });
   });
