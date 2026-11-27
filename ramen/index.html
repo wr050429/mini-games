@@ -200,7 +200,7 @@
         <p id="resultLine"></p>
         <div id="toppingRow" hidden>
           <p class="topping-note" id="toppingNote" aria-live="polite"></p>
-          <p><button id="toppingBtn" class="ghostbtn" type="button">加料！</button></p>
+          <p><button id="toppingBtn" class="bigbtn" type="button">加料！</button></p>
         </div>
         <p><button id="nextBtn" class="ghostbtn" type="button">下一位客人</button></p>
       </div>
@@ -500,7 +500,7 @@ function startToppingWindow() {
   $('toppingBtn').disabled = false;
   $('nextBtn').disabled = true;
   $('nextBtn').textContent = '下一位客人';
-  $('toppingNote').textContent = '加料窗口：1.2 秒内再按一次“加料！”，+1 分。';
+  $('toppingNote').textContent = '加料窗口：1.2 秒内按“加料！”（+1 分）。';
   $('toppingBtn').focus({ preventScroll: true });
   let remain = 1200;
   toppingCountdown = setInterval(function () {
@@ -508,7 +508,7 @@ function startToppingWindow() {
     if (remain <= 0) {
       $('toppingNote').textContent = '加料窗口过了。';
     } else {
-      $('toppingNote').textContent = '加料窗口：还剩 ' + (remain / 1000).toFixed(1) + ' 秒';
+      $('toppingNote').textContent = '加料窗口还剩 ' + (remain / 1000).toFixed(1) + ' 秒——按“加料！”（+1 分）';
     }
   }, 100);
   toppingTimer = setTimeout(function () { resolveTopping(false); }, 1200);

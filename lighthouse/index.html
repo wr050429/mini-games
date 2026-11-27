@@ -69,7 +69,7 @@
       <h2>故事</h2>
       <p>雾夜，灯塔的透镜坏了几块，船只等在港外。你是今夜的守夜人：转动镜片，把灯光一路引到船上。</p>
       <h2>怎么玩</h2>
-      <p>1. 灯塔在棋盘上固定发光，光沿直线走。<br>2. 点一下镜片，它旋转 90°，改变光的方向。<br>3. 光遇到礁石会停住；照亮全部船只即过关。<br>4. 共 12 关，每关有步数上限，旋转次数越少，星星越多。<br>5. 后面的夜里会出现：两座灯塔、自己转的镜片、要先点亮开关才开的“门”。</p>
+      <p>1. 灯塔在棋盘上固定发光，光沿直线走。<br>2. 点一下镜片，它旋转 90°，改变光的方向。<br>3. 光遇到礁石会停住；照亮全部船只即过关。<br>4. 共 12 关，每关有步数上限，旋转次数越少，星星越多。<br>5. 后面的夜里会出现：两座灯塔、自己转的镜片、要先点亮开关才开的“门”。<br>6. 镜片分两种斜线：/ 把东来的光拐向北、南来的光拐向西；\ 把东来的光拐向南、北来的光拐向西。</p>
       <label class="easy-row"><input type="checkbox" id="easy-toggle"> 轻松模式：不限步数，慢慢想（默认是正常难度，有步数上限）</label>
       <div class="btnrow"><button class="btn" id="btn-start" type="button">开始守夜</button></div>
     </div>
@@ -91,6 +91,7 @@
       <svg class="beam-svg" id="beam" aria-hidden="true"></svg>
     </div>
     <p class="tip" id="level-tip"></p>
+    <p class="tip" id="hint-text" aria-live="polite"></p>
     <p class="sub" style="text-align:center">点一下镜片旋转 90°，把光引到所有船上。</p>
     <div class="btnrow" style="justify-content:center">
       <button class="btn ghost" id="btn-hint" type="button">提示</button>
@@ -379,6 +380,7 @@ function startLevel(i){
   document.getElementById('cap-count').textContent = save.easy ? '∞' : String(lv.cap);
   document.getElementById('opt-count').textContent = String(optimal);
   document.getElementById('level-tip').textContent = lv.tip;
+  document.getElementById('hint-text').textContent = '';
   ['overlay-win','overlay-fail','overlay-end'].forEach(function(x){ document.getElementById(x).classList.add('hidden'); });
   buildBoard();
   updateBeam(true);
@@ -475,6 +477,7 @@ function buildBoard(){
 
 function rotateMirror(idx){
   if(won || failed) return;
+  document.getElementById('hint-text').textContent = '';
   orients[idx] = flip(orients[idx]);
   rotations++;
   phase = rotations % 4;
@@ -555,11 +558,18 @@ function updateBeam(first){
 function onHint(){
   const lv = LEVELS[levelIdx];
   const res = bfsFrom(lv, normStr(), phase, latch);
-  if(res.dist===0 || res.first==null || res.first<0) return;
+  const hintText = document.getElementById('hint-text');
+  if(res.dist===0){ hintText.textContent = '这关已经解开了。'; return; }
+  if(res.first==null || res.first<0){ hintText.textContent = '这关暂时没有可用的提示。'; return; }
   const ni = normIdx(lv);
   document.querySelectorAll('.cell.mirror.hint').forEach(function(b){ b.classList.remove('hint'); });
   const btn = document.querySelector('[data-mirror="'+ni[res.first]+'"]');
-  if(btn){ btn.classList.add('hint'); btn.focus(); }
+  if(btn){
+    btn.classList.add('hint');
+    btn.focus();
+    const m = lv.mirrors[ni[res.first]];
+    hintText.textContent = '提示：转第 '+(m.r+1)+' 行第 '+(m.c+1)+' 列的镜片。';
+  }
 }
 
 function winLevel(){
